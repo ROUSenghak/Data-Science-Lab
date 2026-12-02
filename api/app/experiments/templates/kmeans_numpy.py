@@ -24,7 +24,8 @@ elif init_method == 1:  # k-means++: next centroid drawn with probability ~ D(x)
     centroids = X[[rng_init.integers(n_samples)]]
     for _ in range(k - 1):
         D2 = np.min(np.sum((X[:, None, :] - centroids[None, :, :]) ** 2, axis=2), axis=1)
-        centroids = np.vstack([centroids, X[rng_init.choice(n_samples, p=D2 / D2.sum())]])
+        p = D2 / D2.sum() if D2.sum() > 0 else None  # all D(x) = 0 (fewer distinct points than k): uniform
+        centroids = np.vstack([centroids, X[rng_init.choice(n_samples, p=p)]])
 else:  # uniform random positions inside the bounding box of the data
     centroids = rng_init.uniform(X.min(axis=0), X.max(axis=0), size=(k, 2))
 centroids_init = centroids.copy()  # @step init

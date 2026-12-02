@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { Inter, JetBrains_Mono, Source_Serif_4 } from "next/font/google";
+import { Caveat, Inter, JetBrains_Mono, Source_Serif_4 } from "next/font/google";
 import "katex/dist/katex.min.css";
 import "./globals.css";
 import { SiteHeader } from "@/components/layout/SiteHeader";
@@ -8,15 +8,17 @@ import { themeInitScript } from "@/components/layout/ThemeToggle";
 const inter = Inter({ variable: "--font-inter", subsets: ["latin"] });
 const serif = Source_Serif_4({ variable: "--font-source-serif", subsets: ["latin"] });
 const mono = JetBrains_Mono({ variable: "--font-jetbrains", subsets: ["latin"] });
+/** Handwritten annotations in conceptual diagrams only (never in plots or body text). */
+const hand = Caveat({ variable: "--font-caveat", subsets: ["latin"], weight: ["500"] });
 
 export const metadata: Metadata = {
   title: { default: "Data Science Lab", template: "%s · Data Science Lab" },
-  description: "Learn data science through mathematics, interactive experiments and real, inspectable code.",
+  description: "Learn machine learning through derivations, browser experiments and real, inspectable Python.",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="en" suppressHydrationWarning className={`${inter.variable} ${serif.variable} ${mono.variable} antialiased`}>
+    <html lang="en" suppressHydrationWarning className={`${inter.variable} ${serif.variable} ${mono.variable} ${hand.variable} antialiased`}>
       <head>
         <script dangerouslySetInnerHTML={{ __html: themeInitScript }} />
       </head>
@@ -29,7 +31,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
           {children}
         </main>
         <footer className="border-t border-line py-6 text-center text-xs text-fg-3">
-          Data Science Lab · in-browser labs are TypeScript implementations tested against NumPy; the Code Lab executes real Python.
+          Playground figures run a TypeScript implementation in your browser, tested against NumPy. The Code Lab executes real Python. Synthetic datasets are labelled as such.
         </footer>
       </body>
     </html>

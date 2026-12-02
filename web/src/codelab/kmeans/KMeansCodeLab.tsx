@@ -7,7 +7,7 @@ import { fmt } from "@/lib/format";
 import { assign, updateCentroids, type Vec2 } from "@/lib/ml/kmeans";
 import { ClusterPlot, ClusterTag, ObjectivePlot, plotDomain } from "@/labs/k-means/plots";
 import { findStepBy } from "../fold";
-import { CodePanel, OfflineNotice, OutputPanel, ReplayToolbar, RunCallouts, VariablesPanel } from "../shell";
+import { CodePanel, OfflineNotice, OutputPanel, ProvenanceKey, ReplayToolbar, RunCallouts, VariablesPanel } from "../shell";
 import type { KMeansState, RunResponse } from "../types";
 import { useCodeLab } from "../useCodeLab";
 import { KMeansInspector } from "./KMeansInspector";
@@ -139,7 +139,7 @@ export function KMeansCodeLab() {
         <div className="min-w-0 space-y-3 xl:sticky xl:top-[9.5rem] xl:self-start">
           <CodePanel lab={lab} />
           {run && lab.vals && (
-            <Panel title="Initialization experiments">
+            <Panel title="Initialization experiments" collapsible defaultOpen>
               <div className="flex flex-wrap gap-1.5">
                 {PRESETS[fw].map((p) => (
                   <Button key={p.label} onClick={() => lab.runWith(p.params)} disabled={lab.running} title={p.title}>
@@ -196,6 +196,7 @@ export function KMeansCodeLab() {
               <>
                 {stepInfo?.summary && <p className="mb-1 text-[13px] text-fg-2">{stepInfo.summary}</p>}
                 <KMeansInspector frame={frame} framework={fw} point={sel} params={run.params} />
+                <ProvenanceKey library={fw === "sklearn"} />
               </>
             ) : (
               <div className="py-6 text-center text-sm text-fg-3">{lab.running ? "Executing Python…" : "Run the script to record snapshots."}</div>
@@ -203,7 +204,7 @@ export function KMeansCodeLab() {
           </Panel>
 
           {X.length > 0 && (
-            <Panel title="Clusters">
+            <Panel title="Clusters" emphasis={step === "data" || step === "init" || step === "distances" || step === "assign" || step === "update" || step === "transform"}>
               <ClusterPlot
                 X={X}
                 labels={step === "data" || step === "model" ? null : labels}
@@ -228,7 +229,7 @@ export function KMeansCodeLab() {
           )}
 
           {fw === "numpy" && run && (
-            <Panel title="Objective J per half-step">
+            <Panel title="Objective J per half-step" emphasis={step === "objective" || step === "evaluate"}>
               <ObjectivePlot
                 points={objectiveHistory(frames, i)}
                 yMax={Math.max(0, ...objectiveHistory(frames, last).map((q) => q.J))}

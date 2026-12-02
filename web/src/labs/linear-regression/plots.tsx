@@ -31,7 +31,10 @@ export function DataFitPlot({
   onSelect,
   squares = false,
   height = 300,
+  axes,
 }: {
+  /** Axis labels with units, and whether the axes must include the origin (default: yes, so b is visible). */
+  axes?: { x?: string; y?: string; includeOrigin?: boolean };
   data: Dataset;
   lines: FitLine[];
   /** Predictions ŷ used to draw residuals (from the model, or from a traced forward pass). */
@@ -48,8 +51,9 @@ export function DataFitPlot({
   const { focus, setFocus } = useFocus();
   const fr = residualFrom ? focusedResidual(focus) : null;
   const lossFocus = focus?.kind === "loss";
-  const xDom = useMemo(() => pad(extent([0, ...data.x])), [data.x]);
-  const yDom = useMemo(() => pad(extent([0, ...data.y]), 0.12), [data.y]);
+  const origin = axes?.includeOrigin ?? true;
+  const xDom = useMemo(() => pad(extent(origin ? [0, ...data.x] : data.x)), [data.x, origin]);
+  const yDom = useMemo(() => pad(extent(origin ? [0, ...data.y] : data.y), 0.12), [data.y, origin]);
   const legend: LegendItem[] = [
     { label: "data (xᵢ, yᵢ)", color: "var(--viz-data)", kind: "dot" },
     ...lines.map((l) => ({ label: l.label, color: l.color, kind: l.dashed ? ("dashed" as const) : ("line" as const) })),
@@ -78,8 +82,8 @@ export function DataFitPlot({
 
   return (
     <Chart
-      x={{ domain: xDom, label: "feature x" }}
-      y={{ domain: yDom, label: "target y" }}
+      x={{ domain: xDom, label: axes?.x ?? "feature x" }}
+      y={{ domain: yDom, label: axes?.y ?? "target y" }}
       height={height}
       legend={legend}
       ariaLabel={`Scatter plot of ${data.x.length} data points with fitted line`}

@@ -59,7 +59,7 @@ function FitExplorerInner({ data, compact = false }: { data: Dataset; compact?: 
           <Slider label={<Tex>{"\\text{intercept } b"}</Tex>} value={b} min={B_RANGE[0]} max={B_RANGE[1]} step={0.01} onChange={setB} format={(v) => fmt(v, 2)} />
         </div>
         <LinkedMath className="rounded-md border border-line bg-surface-2 px-3 py-1 text-[15px]">
-          <LTexBlock>{`\\begin{aligned} L(w,b) &= \\frac{1}{${n}}\\sum_{i=1}^{${n}} r_i^2 \\\\ &= \\frac{1}{${n}}\\big(${[0, 1, 2].filter((i) => i < n).map((i) => hl({ kind: "residual", i }, texSq(r[i], 2))).join(" + ")} + \\cdots\\big) = ${hl({ kind: "loss" }, texNum(loss, 4))} \\end{aligned}`}</LTexBlock>
+          <LTexBlock>{`\\begin{aligned} L(w,b) &= \\frac{1}{${n}}\\sum_{i=1}^{${n}} r_i^2 \\\\ &= \\frac{1}{${n}}\\big(${(compact ? [0, 1] : [0, 1, 2]).filter((i) => i < n).map((i) => hl({ kind: "residual", i }, texSq(r[i], 2))).join(" + ")} + \\cdots\\big) = ${hl({ kind: "loss" }, texNum(loss, 4))} \\end{aligned}`}</LTexBlock>
           <div className="pb-1 text-[12px] text-fg-3">
             Residual <Tex>{"r_i=\\hat y_i-y_i"}</Tex> (orange); each square has area <Tex>{"\\propto r_i^2"}</Tex>, so <Tex>L</Tex> is their mean area. Hover a term to find its point. Least-squares minimum:{" "}
             <span className="font-mono">L* = {fmt(ls.loss, 4)}</span>
@@ -99,14 +99,16 @@ function FitExplorerInner({ data, compact = false }: { data: Dataset; compact?: 
 
 /* ------------------------------------------------------------------ residual diagnostics */
 
-export function ResidualPlot({ data, height = 220 }: { data: Dataset; height?: number }) {
+export function ResidualPlot({ data, height = 220, xLabel = "feature x", includeOrigin = true }: { data: Dataset; height?: number; xLabel?: string; includeOrigin?: boolean }) {
   const ls = leastSquares(data);
   const r = data.x.map((xi, i) => data.y[i] - (ls.w * xi + ls.b));
   const m = Math.max(1, ...r.map(Math.abs)) * 1.15;
+  const xmin = Math.min(...data.x);
   const xmax = Math.max(...data.x);
+  const padX = (xmax - xmin || 1) * 0.04;
   return (
     <Chart
-      x={{ domain: [Math.min(0, ...data.x), xmax + 0.2], label: "feature x" }}
+      x={{ domain: [includeOrigin ? Math.min(0, xmin) : xmin - padX, xmax + (includeOrigin ? 0.2 : padX)], label: xLabel }}
       y={{ domain: [-m, m], label: "residual y − ŷ" }}
       height={height}
       ariaLabel="Residuals of the least-squares fit against x"

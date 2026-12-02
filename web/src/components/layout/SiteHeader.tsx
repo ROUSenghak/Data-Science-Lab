@@ -6,17 +6,17 @@ import { useState } from "react";
 import { SearchDialog } from "./SearchDialog";
 import { ThemeToggle } from "./ThemeToggle";
 
+/** The three learning environments. Projects stay out of the navigation until projects exist. */
 const NAV = [
-  { href: "/learn", label: "Learn" },
-  { href: "/labs", label: "Labs" },
-  { href: "/code-lab", label: "Code Lab" },
-  { href: "/projects", label: "Projects" },
+  { href: "/learn", label: "Learn", match: ["/learn"] },
+  { href: "/labs", label: "Playground", match: ["/labs"] },
+  { href: "/code-lab", label: "Code Lab", match: ["/code-lab"] },
 ];
 
 export function SiteHeader() {
   const pathname = usePathname();
   const [menu, setMenu] = useState(false);
-  const isActive = (href: string) => pathname === href || pathname.startsWith(href + "/");
+  const isActive = (m: string[]) => m.some((href) => pathname === href || pathname.startsWith(href + "/"));
 
   return (
     <header className="sticky top-0 z-40 border-b border-line bg-bg/90 backdrop-blur">
@@ -37,8 +37,8 @@ export function SiteHeader() {
               <li key={n.href}>
                 <Link
                   href={n.href}
-                  aria-current={isActive(n.href) ? "page" : undefined}
-                  className={`rounded-md px-3 py-1.5 ${isActive(n.href) ? "text-fg font-medium" : "text-fg-2 hover:text-fg"}`}
+                  aria-current={isActive(n.match) ? "page" : undefined}
+                  className={`rounded-md px-3 py-1.5 ${isActive(n.match) ? "text-fg font-medium" : "text-fg-2 hover:text-fg"}`}
                 >
                   {n.label}
                 </Link>
@@ -67,7 +67,7 @@ export function SiteHeader() {
           <ul className="mx-auto max-w-7xl px-4 py-2">
             {NAV.map((n) => (
               <li key={n.href}>
-                <Link href={n.href} onClick={() => setMenu(false)} className={`block rounded-md px-2 py-2 ${isActive(n.href) ? "font-medium" : "text-fg-2"}`}>
+                <Link href={n.href} onClick={() => setMenu(false)} className={`block rounded-md px-2 py-2 ${isActive(n.match) ? "font-medium" : "text-fg-2"}`}>
                   {n.label}
                 </Link>
               </li>

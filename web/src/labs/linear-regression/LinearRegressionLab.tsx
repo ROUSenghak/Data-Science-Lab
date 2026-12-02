@@ -3,12 +3,15 @@
 import { useMemo, useState } from "react";
 import { Tex } from "@/components/math/Tex";
 import { Slider, Toggle } from "@/components/ui/controls";
-import { Callout, ExecutionBadge, SectionHeading } from "@/components/ui/primitives";
+import { DatasetCard } from "@/components/data/DatasetCard";
+import { Callout, ExecutionBadge, Expand, SectionHeading } from "@/components/ui/primitives";
+import { linregSyntheticSpec } from "@/lib/data/synthetic";
 import { fmt } from "@/lib/format";
 import { centerX, generateDataset, leastSquares, stability, type DataConfig } from "@/lib/ml/linreg";
 import { FitExplorer, GradientDescentExplorer, ResidualPlot } from "./explorers";
 import { GDComparison } from "./GDComparison";
 import { DataFitPlot } from "./plots";
+import { RealDataSection } from "./RealData";
 
 export function LinearRegressionLab() {
   const [cfg, setCfg] = useState<DataConfig>({ n: 30, noise: 1, seed: 7 });
@@ -60,7 +63,10 @@ export function LinearRegressionLab() {
       </aside>
 
       <div className="min-w-0">
-        <SectionHeading id="fit-by-hand" kicker="1" first>
+        <Expand title={<>About this dataset: {cfg.nonlinear ? "synthetic curved data" : "synthetic linear data"}, n = {data.x.length}, seed {cfg.seed}</>}>
+          <DatasetCard spec={linregSyntheticSpec(cfg, centered)} columns={["x", "y"]} rows={data.x.map((x, i) => [x, data.y[i]])} />
+        </Expand>
+        <SectionHeading id="fit-by-hand" kicker="1">
           Fit a line by hand
         </SectionHeading>
         <p className="mb-4 max-w-2xl text-[15px] text-fg-2">
@@ -122,6 +128,14 @@ export function LinearRegressionLab() {
             <p className="text-[14px] text-fg-3">Turn on a failure case in the Dataset panel to see how the fit and the residuals react.</p>
           )}
         </div>
+
+        <SectionHeading id="real-data" kicker="5">
+          Real data: diabetes progression and BMI
+        </SectionHeading>
+        <p className="mb-4 max-w-2xl text-[15px] text-fg-2">
+          The same model on recorded observations. This section ignores the dataset controls on the left.
+        </p>
+        <RealDataSection />
       </div>
     </div>
   );

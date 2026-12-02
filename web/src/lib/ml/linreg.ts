@@ -104,19 +104,33 @@ export function gradientDescent(
   return steps;
 }
 
-/** Closed-form least squares: w* = Cov(x, y) / Var(x),  b* = ȳ − w* x̄. */
-export function leastSquares(d: Dataset): { w: number; b: number; loss: number } {
+/**
+ * Closed-form least squares: w* = Cov(x, y) / Var(x),  b* = ȳ − w* x̄.
+ *
+ * If x is constant (Var(x) = 0) the normal equations are singular: every (w, b) with w·x̄ + b = ȳ
+ * fits equally well. Then the minimum-norm solution is returned, as np.linalg.lstsq would, and
+ * `unique` is false.
+ */
+export function leastSquares(d: Dataset): { w: number; b: number; loss: number; unique: boolean } {
   const mx = mean(d.x);
   const my = mean(d.y);
   let sxy = 0;
   let sxx = 0;
+  let sx2 = 0;
   for (let i = 0; i < d.x.length; i++) {
     sxy += (d.x[i] - mx) * (d.y[i] - my);
     sxx += (d.x[i] - mx) ** 2;
+    sx2 += d.x[i] ** 2;
+  }
+  if (sxx <= 1e-14 * Math.max(1, sx2)) {
+    // minimum-norm point of the line {w·x̄ + b = ȳ}: (w, b) = ȳ (x̄, 1) / (x̄² + 1)
+    const w = (my * mx) / (mx * mx + 1);
+    const b = my / (mx * mx + 1);
+    return { w, b, loss: mse(w, b, d), unique: false };
   }
   const w = sxy / sxx;
   const b = my - w * mx;
-  return { w, b, loss: mse(w, b, d) };
+  return { w, b, loss: mse(w, b, d), unique: true };
 }
 
 /** Hessian of the MSE in (w, b) — constant because the loss is quadratic. */
@@ -152,7 +166,12 @@ export function eigSym2(m: [[number, number], [number, number]]) {
  */
 export function stability(d: Dataset) {
   const { values } = eigSym2(hessian(d));
-  return { lambdaMin: values[0], lambdaMax: values[1], criticalLR: 2 / values[1], condition: values[1] / values[0] };
+  const lambdaMax = values[1];
+  // H is positive semidefinite; a tiny negative λ_min is round-off. λ_min = 0 means x is constant:
+  // the loss is flat along one direction, κ is infinite, and GD converges to *a* minimizer
+  // (the one closest to θ₀ along that direction) if η < 2/λ_max.
+  const lambdaMin = values[0] <= 1e-12 * lambdaMax ? 0 : values[0];
+  return { lambdaMin, lambdaMax, criticalLR: 2 / lambdaMax, condition: lambdaMin > 0 ? lambdaMax / lambdaMin : Infinity };
 }
 
 /**
@@ -164,6 +183,8 @@ export function lossEllipse(d: Dataset, level: number, segments = 96): [number, 
   const excess = level - opt.loss;
   if (excess <= 0) return [];
   const { values, vectors } = eigSym2(hessian(d));
+  // Singular H (constant x): level sets are pairs of parallel lines, not ellipses.
+  if (!(values[0] > 1e-12 * values[1])) return [];
   const r1 = Math.sqrt((2 * excess) / values[0]);
   const r2 = Math.sqrt((2 * excess) / values[1]);
   const pts: [number, number][] = [];

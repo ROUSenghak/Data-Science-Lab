@@ -41,6 +41,16 @@
   --viz-seq-lo: #f3f7fd;
   --viz-seq-hi: #86b6ef;
 
+  /* Semantic roles in conceptual diagrams and equations (components/diagram). Also used as text
+     colour, so each one keeps ≥ 4.5:1 contrast against --bg. Never the only cue: diagrams also
+     label every node and draw gradients dashed. */
+  --sem-data: #66655f; /* observed data, fixed quantities */
+  --sem-param: #1f6fc9; /* trainable parameters */
+  --sem-op: #0d7f7f; /* operations, computed representations */
+  --sem-hyper: #ad5600; /* hyperparameters, experimental controls */
+  --sem-grad: #7a45c4; /* gradients, backward flow */
+  --sketch-ink: #3a3935;
+
   /* status */
   --ok: #0a7a35;
   --warn: #9a5b00;
@@ -95,6 +105,13 @@
   --viz-seq-lo: #1a1a19;
   --viz-seq-hi: #1c5cab;
 
+  --sem-data: #a9a89f;
+  --sem-param: #6aa6ec;
+  --sem-op: #3cbfb8;
+  --sem-hyper: #eb9a45;
+  --sem-grad: #b391f0;
+  --sketch-ink: #d6d5cd;
+
   --ok: #4cc27a;
   --warn: #e3a336;
   --bad: #f07167;
@@ -133,6 +150,12 @@
   --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
   --font-serif: var(--font-source-serif), ui-serif, Georgia, serif;
   --font-mono: var(--font-jetbrains), ui-monospace, SFMono-Regular, Menlo, monospace;
+  --font-hand: var(--font-caveat), "Segoe Print", "Bradley Hand", cursive;
+  --color-sem-data: var(--sem-data);
+  --color-sem-param: var(--sem-param);
+  --color-sem-op: var(--sem-op);
+  --color-sem-hyper: var(--sem-hyper);
+  --color-sem-grad: var(--sem-grad);
 }
 
 html {
@@ -250,4 +273,27 @@ input[type="range"] {
     transition: none !important;
     animation: none !important;
   }
+}
+
+/* Sketch diagrams (components/diagram/Sketch.tsx): labels are HTML inside foreignObject so KaTeX
+   renders normally; they inherit the diagram's ink colour. */
+.sketch-label {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 100%;
+  text-align: center;
+  line-height: 1.25;
+  color: var(--fg);
+  font-size: 14px;
+}
+.sketch-label .katex {
+  font-size: 1.05em;
+}
+.sketch-note {
+  font-family: var(--font-hand);
+  font-size: 17px;
+  line-height: 1.1;
+  color: var(--fg-2);
 }

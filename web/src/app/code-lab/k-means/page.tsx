@@ -1,9 +1,8 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
-import { CodeLabNav } from "@/codelab/CodeLabNav";
 import { KMeansCodeLab } from "@/codelab/kmeans/KMeansCodeLab";
-import { Breadcrumbs } from "@/components/layout/Breadcrumbs";
+import { TopicNav } from "@/components/layout/TopicNav";
 import { Tex } from "@/components/math/Tex";
 import { Expand } from "@/components/ui/primitives";
 
@@ -33,24 +32,13 @@ export const metadata: Metadata = { title: "Code Lab — K-Means" };
 
 export default function KMeansCodeLabPage() {
   return (
-    <div className="mx-auto max-w-[1440px] px-4 pb-16 pt-6 sm:px-6">
-      <Breadcrumbs items={[{ label: "Code Lab", href: "/code-lab" }, { label: "K-Means" }]} />
-      <div className="mt-3 mb-2 flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <h1 className="font-serif text-3xl font-semibold tracking-tight">K-Means, executed</h1>
-          <p className="mt-1 max-w-3xl text-[15px] text-fg-2">
-            Lloyd&apos;s algorithm written in NumPy, and scikit-learn&apos;s KMeans on the same data. Code, equations and plots all read from one recorded Python execution.{" "}
-            <Link href="/learn/machine-learning/k-means" className="text-accent underline underline-offset-2">
-              Read the lesson
-            </Link>{" "}
-            or{" "}
-            <Link href="/labs/k-means" className="text-accent underline underline-offset-2">
-              open the playground
-            </Link>
-            .
-          </p>
-        </div>
-        <CodeLabNav current="/code-lab/k-means" />
+    <div className="mx-auto max-w-[1440px] px-4 pb-16 pt-4 sm:px-6">
+      <TopicNav topic="k-means" current="codeLab" />
+      <div className="mt-4 mb-2">
+        <h1 className="font-serif text-3xl font-semibold tracking-tight">K-Means, executed</h1>
+        <p className="mt-1 max-w-3xl text-[15px] text-fg-2">
+          Lloyd&apos;s algorithm written in NumPy, and scikit-learn&apos;s KMeans on the same data. Code, equations and plots all read from one recorded Python execution.
+        </p>
       </div>
       <p className="mb-2 text-[13px] text-fg-2">
         <b className="font-medium text-fg">Use it:</b> pick an implementation → edit the boxed numbers → <b className="font-medium text-fg">Run</b> → step with ← / →, click a step or a code line, click a point to inspect its distances.

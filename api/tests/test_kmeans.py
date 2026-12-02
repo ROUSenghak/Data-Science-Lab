@@ -183,6 +183,26 @@ def test_duplicate_points_and_coincident_centroids():
     assert all(b <= a + 1e-12 for a, b in zip(seq, seq[1:]))
 
 
+def test_kmeans_plus_plus_with_zero_total_weight():
+    """k-means++ with fewer distinct points than K: once every D(x) is 0, the sampling weights sum
+    to 0 and the next centroid is drawn uniformly (as in the TypeScript implementation) instead of
+    dividing by zero."""
+    exp = EXPERIMENTS["kmeans-numpy"]
+    values = exp.resolve({"n_samples": 10, "k": 4, "init_method": 1, "init_seed": 2})
+    source = exp.tmpl.render({p.name: p.literal(values[p.name]) for p in exp.params})
+    data_line = exp.tmpl.lines[exp.tmpl.groups[0].end - 1]
+    source = source.replace(data_line, "X = np.repeat(np.array([[0.0, 0.0], [3.0, 1.0]]), [5, 5], axis=0)")
+    result = run_source(source, "<zero-weight>", exp.tmpl.groups, exp.watches)
+    assert result.error is None, result.error
+    assert not result.warnings, result.warnings
+    states = fold(result.snapshots)
+    C0 = np.array(states[1][1]["centroids_init"])
+    assert {tuple(c) for c in C0} == {(0.0, 0.0), (3.0, 1.0)}  # both locations chosen before the weights vanish
+    final = states[-1][1]
+    assert np.all(np.isfinite(final["centroids"]))
+    assert final["inertia"] == 0.0
+
+
 # ------------------------------------------------------------------ reproducibility
 
 

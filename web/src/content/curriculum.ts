@@ -1,209 +1,175 @@
 /**
  * Single source of truth for what exists on the site.
- * `status: "available"` items have real pages; `planned` items are listed as such and never linked.
+ *
+ * - `TOPICS`: published topics. Each has a lesson and, optionally, a browser Playground and a
+ *   Python Code Lab. `TopicNav` and the catalogue pages read from here, so a new environment
+ *   appears everywhere once it is registered.
+ * - `PLANNED`: the internal curriculum roadmap. Shown only in one collapsed list on /learn and
+ *   never linked, so the interface is not filled with inaccessible lessons.
  */
 
-export type Status = "available" | "planned";
-export type Level = "Foundations" | "Intermediate" | "Advanced";
+export type Environment = "learn" | "playground" | "codeLab";
 
 export interface Topic {
   slug: string;
   title: string;
+  /** Module the topic belongs to (one of `PLANNED`'s module titles). */
+  module: string;
+  /** One line: the question the topic answers. */
   summary: string;
-  status: Status;
-  href?: string;
-  /** In-page sections for search and the table of contents. */
-  sections?: { id: string; title: string }[];
-}
-
-export interface Module {
-  slug: string;
-  title: string;
-  blurb: string;
-  topics: Topic[];
+  learn: string;
+  playground?: string;
+  codeLab?: string;
+  /** Python implementations in the Code Lab, for labels. */
+  frameworks?: string[];
+  /** In-page sections, for the lesson's table of contents and site search. */
+  sections: { id: string; title: string }[];
+  /** Playground sections, for site search. */
+  playgroundSections?: { id: string; title: string; keywords?: string }[];
 }
 
 export const LINEAR_REGRESSION_SECTIONS = [
-  { id: "motivation", title: "Motivation" },
-  { id: "model", title: "The model" },
+  { id: "problem", title: "Problem and data" },
+  { id: "model", title: "Model and specification" },
   { id: "loss", title: "Mean squared error" },
-  { id: "closed-form", title: "Closed-form solution" },
+  { id: "closed-form", title: "Least squares in closed form" },
   { id: "gradient-descent", title: "Gradient descent" },
-  { id: "implementation", title: "Implementation" },
+  { id: "numerical-example", title: "One step by hand" },
+  { id: "stability", title: "Learning rate and geometry" },
   { id: "limitations", title: "Assumptions and failure cases" },
+  { id: "implementation", title: "Implementation" },
   { id: "exercises", title: "Exercises" },
 ];
 
 export const K_MEANS_SECTIONS = [
-  { id: "motivation", title: "Motivation" },
-  { id: "clustering-vs-classification", title: "Clustering vs classification" },
+  { id: "problem", title: "Problem and data" },
   { id: "objective", title: "The objective" },
   { id: "lloyd", title: "Lloyd's algorithm" },
   { id: "convergence", title: "Convergence and local minima" },
   { id: "initialization", title: "Initialization" },
   { id: "choosing-k", title: "Choosing K" },
   { id: "more-features", title: "More than two features" },
-  { id: "limitations", title: "Limitations and failure cases" },
+  { id: "limitations", title: "Assumptions and failure cases" },
   { id: "implementation", title: "Implementation" },
   { id: "exercises", title: "Exercises" },
 ];
 
-const planned = (slug: string, title: string, summary: string): Topic => ({ slug, title, summary, status: "planned" });
-
-export const MODULES: Module[] = [
-  {
-    slug: "mathematical-foundations",
-    title: "Mathematical Foundations",
-    blurb: "Linear algebra, calculus and optimization used throughout the course.",
-    topics: [
-      planned("vectors-matrices", "Vectors and matrices", "Geometry of linear maps, rank, projections."),
-      planned("derivatives-gradients", "Derivatives and gradients", "Partial derivatives, the chain rule, Jacobians."),
-      planned("convex-optimization", "Convex optimization", "Convexity, first-order conditions, gradient methods."),
-    ],
-  },
-  {
-    slug: "probability-statistics",
-    title: "Probability and Statistics",
-    blurb: "Random variables, estimation and uncertainty.",
-    topics: [
-      planned("random-variables", "Random variables", "Distributions, expectation, variance."),
-      planned("central-limit-theorem", "Central limit theorem", "Why sample means become Gaussian."),
-      planned("maximum-likelihood", "Maximum likelihood", "Estimation as optimization."),
-    ],
-  },
-  {
-    slug: "machine-learning",
-    title: "Machine Learning",
-    blurb: "Supervised and unsupervised learning from first principles.",
-    topics: [
-      {
-        slug: "linear-regression",
-        title: "Linear Regression",
-        summary: "Least squares, gradient descent, and why the learning rate has a hard limit.",
-        status: "available",
-        href: "/learn/machine-learning/linear-regression",
-        sections: LINEAR_REGRESSION_SECTIONS,
-      },
-      planned("logistic-regression", "Logistic regression", "Probabilistic classification and cross-entropy."),
-      {
-        slug: "k-means",
-        title: "K-Means Clustering",
-        summary: "Lloyd's algorithm, why it always stops, why it can stop in the wrong place, and its failure modes.",
-        status: "available",
-        href: "/learn/machine-learning/k-means",
-        sections: K_MEANS_SECTIONS,
-      },
-      planned("pca", "Principal component analysis", "Variance, eigenvectors, and projections."),
-    ],
-  },
-  {
-    slug: "deep-learning",
-    title: "Deep Learning",
-    blurb: "Neural networks, backpropagation and training dynamics.",
-    topics: [
-      planned("mlp", "Multilayer perceptrons", "Nonlinear function approximation."),
-      planned("backpropagation", "Backpropagation", "Reverse-mode automatic differentiation."),
-    ],
-  },
-  {
-    slug: "generative-ai",
-    title: "Generative AI and LLMs",
-    blurb: "Attention, transformers and language models.",
-    topics: [planned("attention", "Attention and transformers", "Scaled dot-product attention, step by step.")],
-  },
-  {
-    slug: "time-series-causal",
-    title: "Time Series and Causal Inference",
-    blurb: "Temporal dependence, forecasting and causal effects.",
-    topics: [
-      planned("autoregressive-models", "Autoregressive models", "AR processes and stationarity."),
-      planned("causal-graphs", "Causal graphs", "Confounding and adjustment."),
-    ],
-  },
-  {
-    slug: "applied-data-science",
-    title: "Applied Data Science",
-    blurb: "Validation, feature engineering and communicating results.",
-    topics: [planned("cross-validation", "Cross-validation", "Estimating generalization error honestly.")],
-  },
-];
-
-export type Execution = "browser" | "python";
-
-export interface Lab {
-  slug: string;
-  title: string;
-  summary: string;
-  topic: string;
-  level: Level;
-  status: Status;
-  execution: Execution[];
-  href?: string;
-}
-
-export const LABS: Lab[] = [
+export const TOPICS: Topic[] = [
   {
     slug: "linear-regression",
-    title: "Linear regression playground",
-    summary: "Fit a line by hand, then watch gradient descent on the exact loss surface. Includes failure cases.",
-    topic: "Machine Learning",
-    level: "Foundations",
-    status: "available",
-    execution: ["browser"],
-    href: "/labs/linear-regression",
+    title: "Linear Regression",
+    module: "Classical Machine Learning",
+    summary: "Least squares in closed form and by gradient descent, and why the learning rate has a hard limit.",
+    learn: "/learn/machine-learning/linear-regression",
+    playground: "/labs/linear-regression",
+    codeLab: "/code-lab/linear-regression",
+    frameworks: ["NumPy", "PyTorch", "scikit-learn"],
+    sections: LINEAR_REGRESSION_SECTIONS,
+    playgroundSections: [
+      { id: "fit-by-hand", title: "Fit a line by hand", keywords: "residual squared error slope intercept" },
+      { id: "gradient-descent", title: "Learning rate and divergence", keywords: "learning rate eta diverge stability hessian eigenvalue" },
+      { id: "compare", title: "Compare two learning rates", keywords: "learning rate comparison convergence speed zigzag oscillation condition number" },
+      { id: "failure-cases", title: "Outliers and nonlinear data", keywords: "failure outlier misspecification residuals" },
+      { id: "real-data", title: "Real data: diabetes progression and BMI", keywords: "diabetes real dataset centering condition number residuals" },
+    ],
   },
-  {
-    slug: "linear-regression-code",
-    title: "Linear regression in NumPy, PyTorch and scikit-learn",
-    summary: "Step through real Python execution with synchronized code, plots and equations.",
-    topic: "Machine Learning",
-    level: "Foundations",
-    status: "available",
-    execution: ["python"],
-    href: "/code-lab",
-  },
-  { slug: "clt", title: "Central limit theorem", summary: "Sample means from arbitrary distributions.", topic: "Probability and Statistics", level: "Foundations", status: "planned", execution: ["browser"] },
   {
     slug: "k-means",
-    title: "K-Means playground",
-    summary: "Step through assignments and centroid updates, compare initializations, choose K, and break K-Means on non-spherical data.",
-    topic: "Machine Learning",
-    level: "Foundations",
-    status: "available",
-    execution: ["browser"],
-    href: "/labs/k-means",
+    title: "K-Means Clustering",
+    module: "Classical Machine Learning",
+    summary: "Lloyd's algorithm, why it always stops, why it can stop in the wrong place, and when its assumptions fail.",
+    learn: "/learn/machine-learning/k-means",
+    playground: "/labs/k-means",
+    codeLab: "/code-lab/k-means",
+    frameworks: ["NumPy", "scikit-learn"],
+    sections: K_MEANS_SECTIONS,
+    playgroundSections: [
+      { id: "algorithm", title: "Lloyd's algorithm step by step", keywords: "kmeans assignment update centroid voronoi" },
+      { id: "initialization", title: "Initialization and local minima", keywords: "kmeans k-means++ random seed init local minimum restarts n_init" },
+      { id: "choosing-k", title: "Choosing K: elbow and silhouette", keywords: "kmeans number of clusters elbow silhouette inertia" },
+      { id: "failure-cases", title: "K-Means failure cases", keywords: "kmeans non-spherical elongated rings moons unequal iris" },
+    ],
   },
-  {
-    slug: "k-means-code",
-    title: "K-Means in NumPy and scikit-learn",
-    summary: "Lloyd's algorithm line by line in NumPy, and sklearn.cluster.KMeans on the same data, with every value checked.",
-    topic: "Machine Learning",
-    level: "Foundations",
-    status: "available",
-    execution: ["python"],
-    href: "/code-lab/k-means",
-  },
-  { slug: "pca", title: "PCA", summary: "Project data onto principal axes; explained variance.", topic: "Machine Learning", level: "Intermediate", status: "planned", execution: ["browser", "python"] },
-  { slug: "mlp", title: "Neural network training", summary: "Activations, gradients and loss for a small MLP.", topic: "Deep Learning", level: "Intermediate", status: "planned", execution: ["python"] },
-  { slug: "attention", title: "Transformer attention", summary: "Queries, keys, values and attention weights.", topic: "Generative AI and LLMs", level: "Advanced", status: "planned", execution: ["python"] },
 ];
 
-export interface Project {
+export const topicBySlug = (slug: string): Topic => {
+  const t = TOPICS.find((x) => x.slug === slug);
+  if (!t) throw new Error(`unknown topic ${slug}`);
+  return t;
+};
+
+/* ------------------------------------------------------------------ planned curriculum */
+
+export interface PlannedModule {
   title: string;
-  summary: string;
-  concepts: string[];
+  /** Topics in teaching order. Published topics appear here too, marked by their slug. */
+  topics: (string | { published: string })[];
 }
 
-export const PROJECTS: Project[] = [
-  { title: "Predicting house prices", summary: "Feature engineering, regularized regression and cross-validation on tabular data.", concepts: ["Linear regression", "Cross-validation", "Feature scaling"] },
-  { title: "Customer segmentation", summary: "Cluster purchase behaviour and interpret the clusters.", concepts: ["K-Means", "PCA", "Standardization"] },
-  { title: "Forecasting energy demand", summary: "Seasonality, autoregressive models and honest backtesting.", concepts: ["Time series", "Validation", "Regression"] },
+/**
+ * The roadmap, by module. Architectures, learning frameworks, objectives and optimizers are kept
+ * apart on purpose: e.g. "autoencoder" is an architecture trained by reconstruction, and only the
+ * variational autoencoder is a probabilistic generative model.
+ */
+export const PLANNED: PlannedModule[] = [
+  {
+    title: "Mathematical Foundations",
+    topics: ["Vectors, matrices and linear maps", "Eigenvalues and eigenvectors", "Derivatives, gradients and the chain rule", "Jacobians and Hessians", "Convexity and optimization"],
+  },
+  {
+    title: "Probability and Statistics",
+    topics: ["Random variables and distributions", "Maximum likelihood", "KL divergence", "Central limit theorem"],
+  },
+  {
+    title: "Classical Machine Learning",
+    topics: [
+      { published: "linear-regression" },
+      "Logistic regression",
+      "Regularized regression (ridge, lasso)",
+      "K-nearest neighbours",
+      "Decision trees, random forests, gradient boosting",
+      "Support vector machines",
+      { published: "k-means" },
+      "Gaussian mixture models (EM)",
+      "DBSCAN",
+      "Principal component analysis",
+    ],
+  },
+  {
+    title: "Deep Learning Foundations",
+    topics: [
+      "Neurons, activations and the MLP",
+      "Computational graphs and backpropagation",
+      "Automatic differentiation",
+      "SGD, momentum and Adam; samples, batches, iterations, epochs",
+      "Initialization, normalization, dropout and regularization",
+      "Generalization",
+    ],
+  },
+  { title: "Neural Network Architectures", topics: ["Convolutional networks", "RNN, LSTM and GRU", "Attention and the Transformer", "Graph neural networks"] },
+  {
+    title: "Representation Learning and Generative Models",
+    topics: ["Autoencoders (deterministic)", "Variational autoencoders", "Autoregressive models", "Generative adversarial networks", "Diffusion models", "Normalizing flows"],
+  },
+  {
+    title: "Applied Data Science",
+    topics: ["Preprocessing and feature engineering", "Cross-validation and data leakage", "Evaluation metrics and model selection", "Error analysis and reproducibility"],
+  },
 ];
+
+/** Guided projects, to be published once the lessons they depend on exist. Not linked anywhere yet. */
+export const PLANNED_PROJECTS = [
+  { title: "Predicting house prices", concepts: ["Linear regression", "Cross-validation", "Feature scaling"] },
+  { title: "Customer segmentation", concepts: ["K-Means", "PCA", "Standardization"] },
+  { title: "Forecasting energy demand", concepts: ["Time series", "Validation", "Regression"] },
+];
+
+/* ------------------------------------------------------------------ search */
 
 export interface SearchEntry {
   title: string;
   href: string;
-  kind: "Page" | "Lesson" | "Section" | "Lab";
+  kind: "Page" | "Lesson" | "Section" | "Playground" | "Code Lab";
   context?: string;
   keywords?: string;
 }
@@ -211,32 +177,24 @@ export interface SearchEntry {
 export function searchIndex(): SearchEntry[] {
   const out: SearchEntry[] = [
     { title: "Home", href: "/", kind: "Page" },
-    { title: "Learn — all modules", href: "/learn", kind: "Page", keywords: "curriculum catalogue topics" },
-    { title: "Labs — all experiments", href: "/labs", kind: "Page", keywords: "playground experiments interactive" },
-    { title: "Code Lab", href: "/code-lab", kind: "Page", keywords: "python numpy pytorch scikit-learn sklearn code execution" },
-    { title: "Code Lab — K-Means", href: "/code-lab/k-means", kind: "Page", keywords: "python numpy scikit-learn sklearn kmeans clustering code execution" },
-    { title: "Projects", href: "/projects", kind: "Page" },
+    { title: "Learn: all topics", href: "/learn", kind: "Page", keywords: "curriculum catalogue topics lessons" },
+    { title: "Playground: all experiments", href: "/labs", kind: "Page", keywords: "playground labs experiments interactive" },
+    { title: "Code Lab: all experiments", href: "/code-lab", kind: "Page", keywords: "python numpy pytorch scikit-learn sklearn code execution trace" },
   ];
-  for (const m of MODULES)
-    for (const t of m.topics) {
-      if (t.status !== "available" || !t.href) continue;
-      out.push({ title: t.title, href: t.href, kind: "Lesson", context: m.title, keywords: t.summary });
-      for (const s of t.sections ?? []) out.push({ title: s.title, href: `${t.href}#${s.id}`, kind: "Section", context: t.title });
+  for (const t of TOPICS) {
+    out.push({ title: t.title, href: t.learn, kind: "Lesson", context: t.module, keywords: t.summary });
+    for (const s of t.sections) out.push({ title: s.title, href: `${t.learn}#${s.id}`, kind: "Section", context: t.title });
+    if (t.playground) {
+      out.push({ title: `${t.title} playground`, href: t.playground, kind: "Playground", context: t.title, keywords: "browser interactive experiment" });
+      for (const s of t.playgroundSections ?? []) out.push({ title: s.title, href: `${t.playground}#${s.id}`, kind: "Playground", context: t.title, keywords: s.keywords });
     }
-  for (const l of LABS)
-    if (l.status === "available" && l.href) out.push({ title: l.title, href: l.href, kind: "Lab", context: l.topic, keywords: l.summary });
-  out.push(
-    { title: "Learning rate and divergence", href: "/labs/linear-regression#gradient-descent", kind: "Lab", context: "Linear regression playground", keywords: "learning rate eta diverge stability hessian eigenvalue" },
-    { title: "Compare two learning rates", href: "/labs/linear-regression#compare", kind: "Lab", context: "Linear regression playground", keywords: "learning rate comparison convergence speed zigzag oscillation condition number" },
-    { title: "Outliers and nonlinear data", href: "/labs/linear-regression#failure-cases", kind: "Lab", context: "Linear regression playground", keywords: "failure outlier misspecification residuals" },
-    { title: "PyTorch autograd: backward()", href: "/code-lab?framework=pytorch", kind: "Lab", context: "Code Lab", keywords: "backward gradient optimizer sgd zero_grad tensor" },
-    { title: "scikit-learn LinearRegression", href: "/code-lab?framework=sklearn", kind: "Lab", context: "Code Lab", keywords: "fit closed form normal equations lstsq" },
-    { title: "Lloyd's algorithm step by step", href: "/labs/k-means#algorithm", kind: "Lab", context: "K-Means playground", keywords: "kmeans k-means clustering assignment update centroid voronoi" },
-    { title: "K-Means initialization and local minima", href: "/labs/k-means#initialization", kind: "Lab", context: "K-Means playground", keywords: "kmeans k-means++ random seed init local minimum restarts n_init" },
-    { title: "Choosing K: elbow and silhouette", href: "/labs/k-means#choosing-k", kind: "Lab", context: "K-Means playground", keywords: "kmeans number of clusters elbow silhouette inertia" },
-    { title: "K-Means failure cases", href: "/labs/k-means#failure-cases", kind: "Lab", context: "K-Means playground", keywords: "kmeans clustering non-spherical elongated rings moons unequal" },
-    { title: "Lloyd's algorithm in NumPy", href: "/code-lab/k-means?framework=numpy", kind: "Lab", context: "Code Lab", keywords: "kmeans k-means numpy argmin distances centroid mean empty cluster" },
-    { title: "scikit-learn KMeans", href: "/code-lab/k-means?framework=sklearn", kind: "Lab", context: "Code Lab", keywords: "kmeans sklearn cluster_centers_ labels_ inertia_ n_iter_ n_init transform" },
-  );
+    if (t.codeLab) {
+      out.push({ title: `${t.title} Code Lab`, href: t.codeLab, kind: "Code Lab", context: t.title, keywords: `python ${(t.frameworks ?? []).join(" ")}` });
+      for (const f of t.frameworks ?? []) {
+        const key = f === "scikit-learn" ? "sklearn" : f.toLowerCase();
+        out.push({ title: `${t.title} in ${f}`, href: `${t.codeLab}?framework=${key}`, kind: "Code Lab", context: t.title, keywords: `${key} python trace` });
+      }
+    }
+  }
   return out;
 }

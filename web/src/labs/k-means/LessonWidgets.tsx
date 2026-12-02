@@ -4,7 +4,7 @@ import { useMemo, useState } from "react";
 import { Segmented } from "@/components/ui/controls";
 import { fmt } from "@/lib/format";
 import { DATASETS, generateClusters, runKMeans, type ClusterDataKind, type InitMethod, type KMeansRun } from "@/lib/ml/kmeans";
-import { ElbowExplorer, InitComparison, INIT_METHODS, LloydExplorer } from "./explorers";
+import { INIT_METHODS, LloydExplorer } from "./explorers";
 import { ClusterPlot, plotDomain } from "./plots";
 
 const useBlobs = (seed = 3) => useMemo(() => generateClusters("blobs", 90, seed, 1), [seed]);
@@ -40,16 +40,6 @@ export function LessonLocalMinimum() {
       ))}
     </div>
   );
-}
-
-export function LessonInit() {
-  const { X } = useBlobs();
-  return <InitComparison X={X} k={3} />;
-}
-
-export function LessonElbow() {
-  const { X } = useBlobs();
-  return <ElbowExplorer X={X} currentK={3} />;
 }
 
 const GALLERY: ClusterDataKind[] = ["elongated", "unequal", "rings", "moons"];

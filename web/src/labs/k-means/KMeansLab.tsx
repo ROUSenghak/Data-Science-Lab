@@ -3,12 +3,23 @@
 import { useMemo, useState } from "react";
 import { Tex } from "@/components/math/Tex";
 import { Button, Segmented, Slider } from "@/components/ui/controls";
-import { Callout, ExecutionBadge, SectionHeading } from "@/components/ui/primitives";
+import { DatasetCard } from "@/components/data/DatasetCard";
+import { Callout, ExecutionBadge, Expand, SectionHeading } from "@/components/ui/primitives";
+import { iris2D } from "@/lib/data/real";
+import { clusterSyntheticSpec } from "@/lib/data/synthetic";
 import { fmt } from "@/lib/format";
 import { DATASETS, generateClusters, MAX_K, runKMeans, type ClusterDataKind, type InitMethod, type Vec2 } from "@/lib/ml/kmeans";
 import { ElbowExplorer, InitComparison, INIT_METHODS, LloydExplorer } from "./explorers";
 
-type Kind = ClusterDataKind | "custom";
+type RealKind = "iris-petal" | "iris-sepal";
+type Kind = ClusterDataKind | RealKind | "custom";
+
+/** Real measurements (Fisher's Iris), two features at a time; the species are reference labels only. */
+const REAL: { kind: RealKind; label: string; features: [2, 3] | [0, 1]; note: string }[] = [
+  { kind: "iris-petal", label: "Iris: petal length × width (real)", features: [2, 3], note: "150 real flowers, 3 species. Setosa is far from the others; versicolor and virginica overlap, so some flowers end up in the other species' cluster. Colour by generating groups to see the species." },
+  { kind: "iris-sepal", label: "Iris: sepal length × width (real)", features: [0, 1], note: "The same flowers measured on their sepals. The species overlap much more here: K-Means still returns three compact clusters, but they agree with the species far less often." },
+];
+const isReal = (k: Kind): k is RealKind => REAL.some((r) => r.kind === k);
 
 const FAILURES: ClusterDataKind[] = ["elongated", "unequal", "rings", "moons", "overlapping", "uniform"];
 
@@ -23,17 +34,27 @@ export function KMeansLab() {
   const [method, setMethod] = useState<InitMethod>("random");
   const [seed, setSeed] = useState(1);
 
-  const base = useMemo(() => (kind === "custom" ? { X: [] as Vec2[], truth: [] as number[] } : generateClusters(kind, n, dataSeed, spread)), [kind, n, dataSeed, spread]);
+  const base = useMemo(() => {
+    if (kind === "custom") return { X: [] as Vec2[], truth: [] as number[], spec: null };
+    if (isReal(kind)) {
+      const r = iris2D(REAL.find((x) => x.kind === kind)!.features);
+      return { X: r.X as Vec2[], truth: r.species, spec: r.spec };
+    }
+    const g = generateClusters(kind, n, dataSeed, spread);
+    return { ...g, spec: clusterSyntheticSpec(kind, DATASETS.find((d) => d.kind === kind)!.label, n, dataSeed, spread) };
+  }, [kind, n, dataSeed, spread]);
   const X = useMemo(() => [...base.X, ...added], [base, added]);
   const truth = useMemo(() => (kind === "custom" || kind === "uniform" ? null : [...base.truth, ...added.map(() => Math.max(...base.truth) + 1)]), [base, added, kind]);
   const summary = useMemo(() => (X.length >= k ? runKMeans(X, k, { method, seed }) : null), [X, k, method, seed]);
-  const note = DATASETS.find((d) => d.kind === kind)?.note;
+  const note = isReal(kind) ? REAL.find((r) => r.kind === kind)!.note : DATASETS.find((d) => d.kind === kind)?.note;
+  const spec = base.spec && (added.length ? { ...base.spec, n: X.length, shape: `X \\in \\mathbb R^{${X.length}\\times 2}`, preprocessing: [...base.spec.preprocessing, `${added.length} point(s) added by hand.`] } : base.spec);
 
   const loadDataset = (next: Kind) => {
     setKind(next);
     setAdded([]);
     const d = DATASETS.find((x) => x.kind === next);
     if (d) setK(d.k);
+    if (isReal(next)) setK(3);
     if (next === "custom") setAddMode(true);
   };
 
@@ -56,10 +77,15 @@ export function KMeansLab() {
                   {d.label}
                 </option>
               ))}
+              {REAL.map((r) => (
+                <option key={r.kind} value={r.kind}>
+                  {r.label}
+                </option>
+              ))}
               <option value="custom">Empty canvas (click to add)</option>
             </select>
           </div>
-          {kind !== "custom" && (
+          {kind !== "custom" && !isReal(kind) && (
             <>
               <Slider label="points n" value={n} min={20} max={300} step={10} onChange={setN} />
               <Slider label="spread" value={spread} min={0.3} max={2} step={0.1} onChange={setSpread} format={(v) => `${fmt(v, 1)}×`} />
@@ -117,6 +143,11 @@ export function KMeansLab() {
           <div className="mb-3">
             <Callout tone={FAILURES.includes(kind as ClusterDataKind) ? "warn" : "note"}>{note}</Callout>
           </div>
+        )}
+        {spec && (
+          <Expand title={<>About this dataset: {spec.name}, n = {spec.n}</>}>
+            <DatasetCard spec={spec} columns={isReal(kind) ? [...spec.inputs.map((v) => v.name), "species"] : ["x₁", "x₂", "group"]} rows={X.map((p, i) => [p[0], p[1], truth ? (isReal(kind) ? ["setosa", "versicolor", "virginica"][truth[i]] ?? "added" : String(truth[i] + 1)) : "–"])} />
+          </Expand>
         )}
         <LloydExplorer X={X} truth={truth} k={k} method={method} seed={seed} onAddPoint={addMode ? (p) => setAdded((a) => [...a, p]) : undefined} />
 

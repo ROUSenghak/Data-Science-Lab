@@ -6,20 +6,14 @@ An interactive platform for learning data science: the mathematics, an in-browse
 
 Two complete vertical slices: **linear regression** and **K-Means clustering**.
 
-| Page | Route | Computes with |
-|---|---|---|
-| Home | `/` | — |
-| Learning catalogue | `/learn` | — |
-| Lesson: linear regression | `/learn/machine-learning/linear-regression` | Browser (TypeScript) |
-| Lesson: K-Means | `/learn/machine-learning/k-means` | Browser (TypeScript) |
-| Lab catalogue | `/labs` | — |
-| Playground: linear regression | `/labs/linear-regression` | Browser (TypeScript) |
-| Playground: K-Means | `/labs/k-means` | Browser (TypeScript) |
-| Code Lab: linear regression | `/code-lab?framework=numpy\|pytorch\|sklearn` | **Real Python** (FastAPI) |
-| Code Lab: K-Means | `/code-lab/k-means?framework=numpy\|sklearn` | **Real Python** (FastAPI) |
-| Projects | `/projects` | Planned only; listed as such |
+Each topic has three environments, linked to each other by a tab bar on every page of the topic:
 
-Topics, labs and projects that do not exist yet are shown as **Planned** and are never linked.
+| Topic | Learn | Playground (browser, TypeScript) | Code Lab (real Python) |
+|---|---|---|---|
+| Linear regression | `/learn/machine-learning/linear-regression` | `/labs/linear-regression` | `/code-lab/linear-regression?framework=numpy\|pytorch\|sklearn` |
+| K-Means | `/learn/machine-learning/k-means` | `/labs/k-means` | `/code-lab/k-means?framework=numpy\|sklearn` |
+
+Catalogues: `/learn` (topics, plus the planned curriculum in one collapsed list), `/labs`, `/code-lab`. Only published topics appear in navigation and search; the planned curriculum lives in `web/src/content/curriculum.ts` (`PLANNED`). Old links redirect: `/code-lab?framework=…` → `/code-lab/linear-regression?framework=…`, `/projects` → `/learn`.
 
 ## Run it
 
@@ -43,8 +37,19 @@ api/                         Python execution service (FastAPI)
   app/main.py                GET /experiments, GET /experiments/{id}, POST /experiments/{id}/run
   tests/                     numerical correctness tests (test_linear_regression.py, test_kmeans.py)
   scripts/export_fixtures.py writes a real NumPy trajectory for the TypeScript tests
+  scripts/export_datasets.py exports the bundled real datasets from scikit-learn's copies (deterministic; checksummed)
+docs/
+  AUTHORING.md               how to add a lesson, a diagram, a dataset, a playground experiment or a Code Lab
+  ROADMAP.md                 prioritized plan for the next topics (logistic regression → generative models)
 web/src/
-  content/curriculum.ts      modules, topics, labs, projects, search index (single source of truth)
+  content/curriculum.ts      published TOPICS (lesson/playground/Code Lab links, sections), PLANNED curriculum, search index
+  components/layout/         TopicNav (Learn | Playground | Code Lab tabs), TopicCatalogue, header, search, theme
+  components/ui/lesson.tsx   LessonLayout, Figure, SpecTable (role of every quantity), TryIt, Exercise
+  components/diagram/        hand-drawn conceptual diagrams (SketchFigure, SketchBox, SketchArrow, …), semantic colours
+  lib/sketch/rough.ts        deterministic sketch geometry, seeded by element id (no dependency)
+  lib/data/                  DatasetSpec (provenance, shapes, variables, split), summaries, real-data loaders, synthetic specs
+  data/real/*.json           small real datasets (diabetes BMI, Iris) with source, licence, SHA-256 and NumPy reference values
+  components/data/           DatasetCard: compact spec table + sample preview + statistics
   lib/ml/                    pure TypeScript math (linreg, kmeans, seeded RNG) and its tests
   lib/ml/gdTimeline.ts       gradient descent as displayable frames, convergence regime, eigen-direction errors, run summaries
   lib/ml/lossLandscape.ts    loss-surface geometry shared by the 2D and 3D views: window, contour levels, exact grid, clipping
@@ -52,8 +57,8 @@ web/src/
   components/anim/           usePlayback, useTween, useReducedMotion, PlaybackBar, FocusProvider/LinkedMath, PredictPrompt
   components/plot3d/         reusable 3D plot (three.js + React Three Fiber): axes, labels, camera, primitives, WebGL fallback
   components/                layout (header, search, theme), math (KaTeX), plot (SVG Chart), code (CodeView), ui
-  labs/linear-regression/    plots, gradient-descent explorer, two-run comparison, 2D/3D loss landscape, playground, lesson widgets
-  labs/k-means/              cluster plot (Voronoi cells), objective plot, Lloyd stepper (2D and 3D), init comparison, elbow, lesson widgets
+  labs/linear-regression/    plots, gradient-descent explorer, two-run comparison, 2D/3D loss landscape, real-data section, pipeline diagram, playground, lesson widgets
+  labs/k-means/              cluster plot (Voronoi cells), objective plot, Lloyd stepper (2D and 3D), init comparison, elbow, Lloyd-cycle diagram, lesson widgets
   codelab/                   API client, wire types, snapshot folding, linear-regression Inspector and CodeLab
   codelab/useCodeLab.ts      lab-independent state: load, run, replay, keyboard (shared by every Code Lab page)
   codelab/shell.tsx          lab-independent UI: toolbar, code panel, output, variables, callouts
@@ -147,7 +152,7 @@ What the gradient-descent explorer shows (`labs/linear-regression/GradientDescen
   - the final loss belongs to the final parameters, and the printed loss is that value;
   - manifest steps match the template's `@step` markers;
   - run limits stop execution with an error instead of crashing.
-- `api/tests/test_kmeans.py` (61 tests). Guarantees: every traced distance, assignment (including the tie rule), centroid mean, cluster sum and objective equals an independent recomputation; J never increases across half-steps; the stopping rule and final evaluation; the empty-cluster policy; duplicate points with coincident centroids; reproducible seeds; identical labels, centroids, inertia and `n_iter_` as `sklearn.cluster.KMeans` given the same initial centroids, `tol=0` and `max_iter`; consistency of the scikit-learn template's attributes; invalid parameters (422). One empirical, seed-specific test is labelled as such (restarts escaping a local minimum).
+- `api/tests/test_kmeans.py` (62 tests). Guarantees: every traced distance, assignment (including the tie rule), centroid mean, cluster sum and objective equals an independent recomputation; J never increases across half-steps; the stopping rule and final evaluation; the empty-cluster policy; duplicate points with coincident centroids; k-means++ when every sampling weight is 0 (fewer distinct points than K: uniform draw instead of a division by zero); reproducible seeds; identical labels, centroids, inertia and `n_iter_` as `sklearn.cluster.KMeans` given the same initial centroids, `tol=0` and `max_iter`; consistency of the scikit-learn template's attributes; invalid parameters (422). One empirical, seed-specific test is labelled as such (restarts escaping a local minimum).
 - `web/src/lib/ml/kmeans.test.ts`, `web/src/codelab/kmeans/trace.test.ts` (25 tests): the TypeScript Lloyd iteration reproduces three NumPy runs exactly (including empty clusters and a local minimum), silhouette equals scikit-learn's, J is non-increasing on 147 random cases, Voronoi cells tile the plane and contain exactly their nearest points, duplicates, invalid input, seeds.
 - `web/src/lib/ml/linreg.test.ts`, `web/src/codelab/fold.test.ts` (16 tests): TypeScript math against NumPy and scikit-learn fixtures, the stability bound, ellipse level sets, PRNG determinism, snapshot folding, per-epoch history alignment and step lookup.
 - `web/src/lib/ml/gdTimeline.test.ts` (13 tests). Guarantees:
@@ -164,23 +169,25 @@ What the gradient-descent explorer shows (`labs/linear-regression/GradientDescen
 - `web/src/lib/ml/lossLandscape.test.ts`, `web/src/components/plot3d/scene.test.ts` (27 tests): the surface grid holds exact `mse()` values; the window maximum is at a corner; the stated mesh error bound holds; contour levels and shading match the 2D view; path clipping (window and box top) keeps exact iterates; the box top contains the start; the top view is oriented like the 2D chart; the zoom fit keeps every box corner on the canvas.
 - `web/src/labs/linear-regression/LossLandscapeView.test.tsx` (jsdom, 5 tests, three.js stubbed): the 3D view receives exactly the computed frame (θₜ, path, pending update, box top); switching 2D ↔ 3D keeps the playback position; changing η recomputes the same run; the *loss* stage and hovered equation terms reach the 3D view; without WebGL the 3D option is disabled and the 2D view stays.
 - `web/src/lib/ml/kmeans3d.test.ts`, `web/src/labs/k-means/KMeans3DExplorer.test.tsx` (7 tests): 3D distances use every feature; every 3D half-step equals an independent recomputation and J never increases; the 3D figure gets the computed phases and falls back to two projections without WebGL. One empirical, seed-specific test backs the lesson's claim (3 features recover the groups, the first 2 cannot).
+- `web/src/lib/ml/linreg.edge.test.ts`, `centering.test.ts`, `labs/linear-regression/example.test.ts` (16 tests): a constant feature (singular normal equations: minimum-norm solution, λ_min = 0, κ = ∞, GD still reaches a minimizer); η exactly at 2/λ_max neither converges nor diverges; overflow stops the run without NaN frames; centering never increases κ and keeps the fitted line (200 random datasets); the excess-loss quadratic form; the lesson's hand-worked step in exact fractions.
+- `web/src/lib/data/real.test.ts` (7 tests): SHA-256 of the bundled real data; least squares, Hessian eigenvalues and Iris statistics agree with NumPy; best-of-10 K-Means on Iris reaches scikit-learn's inertia (rel. 1e-12).
+- `web/src/lib/sketch/rough.test.ts` (4 tests): sketch geometry is deterministic per id and stays within a few pixels of the exact shape.
+- `web/src/labs/k-means/KMeansLab.test.tsx`, `labs/linear-regression/RealData.test.tsx` (jsdom, 3 tests): loading Iris labels the data as real with its source; the centering experiment shows its result only after the learner runs it.
 - `kmeans.test.ts` also checks what the K-Means animation claims: per-cluster Jⱼ sum to J, and the points ringed "will switch" after an update are exactly those the next assignment changes.
 
-## Adding a lab
+## Adding a topic, dataset, diagram or experiment
 
-**A Python experiment** (K-Means is the worked example):
-1. Write `api/app/experiments/templates/<lab>_numpy.py` as a normal runnable script. Put parameters on `name = <number>` lines and add `# @step assign` / `# @step update` markers.
-2. Register an `Experiment` in `api/app/experiments/__init__.py` with its params, step titles, watch expressions (script variables → canonical state) and notes on what is library code versus our own.
-3. Add tests that recompute each traced step independently.
-4. In `web/src/codelab/<lab>/`, add the lab's state type (in `types.ts`), an inspector for its step ids, and a page component built on `useCodeLab` and `shell.tsx` (see `kmeans/KMeansCodeLab.tsx`). Generic and reusable: `CodeView`, `StepPipeline`, `foldTrace`/`findStepBy`, `Check`, `Chart` and `SeriesPlot`. Add a route under `app/code-lab/<lab>/` and an entry in `CodeLabNav`. Give each `StepInfo` a one-line `summary`; the UI shows it.
-
-**A browser lab:** put pure math in `web/src/lib/ml/<topic>.ts` with tests, components in `web/src/labs/<topic>/`, and a route under `web/src/app/labs/<topic>/`. Then set its status to `available` in `web/src/content/curriculum.ts`, which also makes it searchable.
+See [docs/AUTHORING.md](docs/AUTHORING.md). In short: pure maths in `web/src/lib/`, components in `web/src/labs/<topic>/`, routes under `web/src/app/`, and one entry in `TOPICS` (`web/src/content/curriculum.ts`), which adds the topic tabs, the catalogues and search. Python experiments are registered in `api/app/experiments/__init__.py`.
 
 ## Notes
 
 - Next.js 16 with Cache Components; all pages prerender statically. Client components that read the URL (`useSearchParams`) sit inside `<Suspense>`.
 - Plot colours use the roles defined in `globals.css` (`--viz-model`, `--viz-residual`, `--viz-alt`, …), with separate light and dark values. Every chart has axis labels, a legend, hover values and a data-table view.
 - The execution service serializes runs with a lock, because tracing and stdout capture are process-global. Run time is bounded by parameter ranges (epochs ≤ 200, n ≤ 100) and by a 10 s / 5000-snapshot budget checked between template lines.
+
+### Readiness
+
+The site is ready for local and classroom use on a trusted machine: every page prerenders statically, the browser experiments need no server, and the Code Lab needs only the local FastAPI process. It is **not** ready for public deployment with the Code Lab enabled:
 
 ### Blockers for a public deployment
 

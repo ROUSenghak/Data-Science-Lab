@@ -15,6 +15,14 @@ const nextConfig: NextConfig = {
       },
     },
   },
+  async redirects() {
+    return [
+      // The linear-regression Code Lab used to live at /code-lab?framework=…; the query is forwarded.
+      { source: "/code-lab", has: [{ type: "query", key: "framework" }], destination: "/code-lab/linear-regression", permanent: false },
+      // Projects are hidden until real projects exist.
+      { source: "/projects", destination: "/learn", permanent: false },
+    ];
+  },
   async rewrites() {
     return [{ source: "/api/py/:path*", destination: `${PY_API_URL}/:path*` }];
   },

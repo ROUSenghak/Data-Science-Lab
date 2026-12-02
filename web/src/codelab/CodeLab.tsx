@@ -11,7 +11,7 @@ import { DataFitPlot, type FitLine } from "@/labs/linear-regression/plots";
 import { findStep, foldSnapshots, paramPath, trainingHistory, type Frame } from "./fold";
 import { Inspector } from "./Inspector";
 import { MAX_RUNS, RunComparison, summarizeRun, type RunSummary } from "./RunComparison";
-import { CodePanel, OfflineNotice, OutputPanel, ReplayToolbar, RunCallouts, VariablesPanel } from "./shell";
+import { CodePanel, OfflineNotice, OutputPanel, ProvenanceKey, ReplayToolbar, RunCallouts, VariablesPanel } from "./shell";
 import { TrainingHistory } from "./TrainingHistory";
 import type { LinRegState } from "./types";
 import { useCodeLab } from "./useCodeLab";
@@ -100,6 +100,10 @@ function CodeLabInner() {
     } else fitLines.push({ w: st.w, b: st.b, label: `model ŷ = ${fmt(st.w, 3)}x + ${fmt(st.b, 3)}`, color: "var(--viz-model)" });
   }
   const yHat = st?.y_hat && st.y_hat.every((v) => v != null) ? (st.y_hat as number[]) : null;
+  // Which plot holds the quantities of the current step: data-space steps vs parameter-space steps.
+  const stepId = frame?.snap.step;
+  const dataStep = stepId === "data" || stepId === "forward" || stepId === "loss" || stepId === "predict" || stepId === "fit";
+  const paramStep = stepId === "init" || stepId === "zero_grad" || stepId === "gradient" || stepId === "backward" || stepId === "update" || stepId === "check";
   const showNext = (frame?.snap.step === "gradient" || frame?.snap.step === "backward") && st?.w != null && st?.b != null && st?.dw != null && st?.db != null && st?.lr != null;
 
   return (
@@ -131,7 +135,7 @@ function CodeLabInner() {
         <div className="min-w-0 space-y-3 xl:sticky xl:top-[9.5rem] xl:self-start">
           <CodePanel lab={lab} />
           {isGD && stab && run && meta && vals && (
-            <Panel title="Learning-rate experiments">
+            <Panel title="Learning-rate experiments" collapsible defaultOpen>
               <p className="text-[12.5px] text-fg-2">
                 Stability limit of this data: <span className="font-mono tabular-nums text-fg">η<sub>crit</sub> = 2/λ<sub>max</sub> = {fmt(stab.criticalLR, 4)}</span>
                 {" · "}condition number <span className="font-mono tabular-nums">κ = {fmt(stab.condition, 1)}</span>
@@ -159,6 +163,7 @@ function CodeLabInner() {
               <>
                 {stepInfo?.summary && <p className="mb-1 text-[13px] text-fg-2">{stepInfo.summary}</p>}
                 <Inspector frame={frame} framework={fw} point={point} />
+                <ProvenanceKey library={fw !== "numpy"} />
               </>
             ) : (
               <div className="py-6 text-center text-sm text-fg-3">{running ? "Executing Python…" : "Run the script to record snapshots."}</div>
@@ -167,11 +172,11 @@ function CodeLabInner() {
 
           {data && (
             <>
-              <Panel title="Data and model">
+              <Panel title="Data and model" emphasis={dataStep}>
                 <DataFitPlot data={data} lines={fitLines} residualFrom={yHat} squares={frame?.snap.step === "loss" ? true : "focus"} selected={point} onSelect={setPoint} height={280} />
               </Panel>
               <div className="grid gap-4 lg:grid-cols-2">
-                <Panel title="Parameter space (w, b)">
+                <Panel title="Parameter space (w, b)" emphasis={paramStep}>
                   <LossLandscapeView
                     title="Traced (w, b) on the loss"
                     currentLabel="traced (w, b)"
@@ -188,7 +193,7 @@ function CodeLabInner() {
                   <p className="mt-1 text-[11.5px] text-fg-3">Level sets are computed exactly in the browser from the traced x, y; the path is the traced (w, b).</p>
                 </Panel>
                 {isGD ? (
-                  <Panel title="Training history">
+                  <Panel title="Training history" emphasis={frame?.snap.step === "evaluate"}>
                     <TrainingHistory
                       history={trainingHistory(frames, i)}
                       current={curEpoch}
@@ -227,7 +232,7 @@ function CodeLabInner() {
                 )}
               </div>
               {isGD && runHistory.length > 0 && (
-                <Panel title="Run comparison">
+                <Panel title={`Run comparison (${runHistory.length} run${runHistory.length > 1 ? "s" : ""})`} collapsible defaultOpen={runHistory.length > 1}>
                   <RunComparison runs={runHistory} currentSerial={currentRun?.serial ?? null} onClear={() => setHistory((h) => ({ ...h, [exp.id]: runHistory.slice(-1) }))} />
                 </Panel>
               )}

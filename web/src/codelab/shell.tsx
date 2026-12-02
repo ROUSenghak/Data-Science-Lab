@@ -108,6 +108,18 @@ export function RunCallouts({ lab }: { lab: AnyLab }) {
   );
 }
 
+/**
+ * One line under the equations: where each number comes from. Shared by every Code Lab inspector.
+ */
+export function ProvenanceKey({ library = false }: { library?: boolean }) {
+  return (
+    <p className="mt-2 border-t border-line pt-1.5 text-[11.5px] leading-snug text-fg-3">
+      Numbers in the equations are values traced from the Python run at this snapshot. <span className="text-ok">✓</span> lines are independent recomputations in your browser from other traced values.
+      {library && " Library calls are opaque: only their inputs and documented outputs are shown, never their internal steps."}
+    </p>
+  );
+}
+
 /** Source with editable parameters, highlighted active lines and clickable step groups. */
 export function CodePanel({ lab, maxHeight = 620 }: { lab: AnyLab; maxHeight?: number }) {
   const { meta, vals, run, frame, frames, i } = lab;
@@ -155,7 +167,7 @@ export function CodePanel({ lab, maxHeight = 620 }: { lab: AnyLab; maxHeight?: n
 
 export function OutputPanel({ run, framework }: { run: RunResponse<unknown>; framework: string }) {
   return (
-    <Panel title="Program output">
+    <Panel title="Program output (stdout)" collapsible defaultOpen={false}>
       <pre className="overflow-x-auto whitespace-pre-wrap font-mono text-[12px] text-fg">{run.stdout || "(no output)"}</pre>
       {run.warnings.map((w) => (
         <div key={w} className="mt-1 font-mono text-[12px] text-warn">
@@ -173,7 +185,7 @@ export function OutputPanel({ run, framework }: { run: RunResponse<unknown>; fra
 
 export function VariablesPanel({ frame }: { frame: TraceFrame<unknown> }) {
   return (
-    <Panel title="Variables (Python namespace at this snapshot)">
+    <Panel title="All variables (Python namespace at this snapshot)" collapsible defaultOpen={false}>
       <div className="max-h-80 overflow-auto">
         <table className="w-full text-left text-[11.5px]">
           <thead className="sticky top-0 bg-surface text-[10.5px] uppercase tracking-wide text-fg-3">

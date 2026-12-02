@@ -65,12 +65,52 @@ export function SectionHeading({ id, children, kicker, first }: { id: string; ch
   );
 }
 
-export function Panel({ title, actions, children, className = "" }: { title?: ReactNode; actions?: ReactNode; children: ReactNode; className?: string }) {
+export function Panel({
+  title,
+  actions,
+  children,
+  className = "",
+  emphasis = false,
+  collapsible = false,
+  defaultOpen = true,
+}: {
+  title?: ReactNode;
+  actions?: ReactNode;
+  children: ReactNode;
+  className?: string;
+  /** Mark the panel that shows the quantities of the current step (the layout itself never moves). */
+  emphasis?: boolean;
+  /** Secondary content: rendered as a native disclosure, closed unless `defaultOpen`. */
+  collapsible?: boolean;
+  defaultOpen?: boolean;
+}) {
+  const frame = `min-w-0 rounded-lg border bg-surface ${emphasis ? "border-accent/60 shadow-[inset_3px_0_0_var(--accent)]" : "border-line"} ${className}`;
+  const heading = (
+    <h3 className="flex items-center gap-2 text-[13px] font-medium text-fg-2">
+      {title}
+      {emphasis && <span className="rounded-sm bg-accent-soft px-1 text-[10.5px] font-medium text-accent">this step</span>}
+    </h3>
+  );
+  if (collapsible)
+    return (
+      <details className={`group ${frame}`} open={defaultOpen}>
+        <summary className="flex cursor-pointer list-none flex-wrap items-center justify-between gap-2 px-3 py-2 [&::-webkit-details-marker]:hidden">
+          <span className="flex items-center gap-2">
+            <svg width="10" height="10" viewBox="0 0 12 12" className="text-fg-3 transition-transform group-open:rotate-90" aria-hidden>
+              <path d="M4 2l4 4-4 4" stroke="currentColor" strokeWidth="1.6" fill="none" />
+            </svg>
+            {heading}
+          </span>
+          {actions}
+        </summary>
+        <div className="border-t border-line p-3">{children}</div>
+      </details>
+    );
   return (
-    <section className={`min-w-0 rounded-lg border border-line bg-surface ${className}`}>
+    <section className={frame}>
       {(title || actions) && (
         <header className="flex flex-wrap items-center justify-between gap-2 border-b border-line px-3 py-2">
-          <h3 className="text-[13px] font-medium text-fg-2">{title}</h3>
+          {heading}
           {actions}
         </header>
       )}
