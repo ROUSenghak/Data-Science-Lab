@@ -55,6 +55,31 @@ def main() -> None:
         "sklearn": {"w": sk_state["w"], "b": sk_state["b"], "mse": sk_state["loss"]},
     }, indent=1))
     print(f"wrote {OUT}")
+    lr_params = {"dataset": 0, "seed": 3, "n_samples": 60, "learning_rate": 0.7, "epochs": 40, "l2": 0.05}
+    _, res = EXPERIMENTS["logreg-numpy"].run(lr_params)
+    assert res.error is None, res.error
+    st, lr_steps = {}, []
+    for s in res.snapshots:
+        st = {**st, **s["state"]}
+        if s["step"] == "update":
+            lr_steps.append({k: st[k] for k in ("epoch", "loss", "dw", "db", "w", "b")})
+    lg = FIXTURES / "logreg-numpy.json"
+    lg.write_text(json.dumps({"params": lr_params, "X": st["X_train"], "y": st["y_train"], "steps": lr_steps}))
+    print(f"wrote {lg}")
+    mlp_cases = []
+    for mp in ({"dataset": 1, "activation": 0, "epochs": 25, "learning_rate": 1.5, "n_samples": 60}, {"dataset": 2, "activation": 1, "epochs": 25, "learning_rate": 1.5, "n_samples": 60}):
+        _, res = EXPERIMENTS["mlp-numpy"].run(mp)
+        assert res.error is None, res.error
+        st, init, epochs_ = {}, None, []
+        for s in res.snapshots:
+            st = {**st, **s["state"]}
+            if s["step"] == "init":
+                init = {k: st[k] for k in ("W1", "b1", "W2", "b2")}
+            if s["step"] == "backward_hidden":
+                epochs_.append({k: st[k] for k in ("loss", "dW1", "db1", "dW2", "db2")})
+        mlp_cases.append({"params": mp, "X": st["X"], "y": st["y"], "init": init, "epochs": epochs_, "final": {k: st[k] for k in ("W1", "b1", "W2", "b2", "loss", "accuracy")}})
+    (FIXTURES / "mlp-numpy.json").write_text(json.dumps(mlp_cases))
+    print(f"wrote {FIXTURES / 'mlp-numpy.json'}")
     km = FIXTURES / "kmeans-numpy.json"
     km.write_text(json.dumps([kmeans_case(p) for p in KMEANS_CASES]))
     print(f"wrote {km}")

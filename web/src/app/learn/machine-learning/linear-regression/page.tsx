@@ -29,7 +29,7 @@ export default function LinearRegressionLesson() {
   const v = (x: number, d = 4) => texNum(x, d);
 
   return (
-    <LessonLayout topic="linear-regression" prerequisites="derivatives, sums, basic matrix notation · about 35 minutes" next={<><Link href="/learn" className="text-fg-2 hover:text-fg">← All topics</Link><Link href="/learn/machine-learning/k-means" className="text-fg-2 hover:text-fg">K-Means clustering →</Link></>}>
+    <LessonLayout topic="linear-regression" prerequisites="derivatives, sums, basic matrix notation · about 35 minutes" next={<><Link href="/learn" className="text-fg-2 hover:text-fg">← All topics</Link><Link href="/learn/machine-learning/logistic-regression" className="text-fg-2 hover:text-fg">Logistic regression →</Link></>}>
       {/* 1 */}
       <SectionHeading id="problem">Problem and data</SectionHeading>
       <Lead>

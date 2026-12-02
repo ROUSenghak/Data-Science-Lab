@@ -1,33 +1,42 @@
 # Roadmap
 
-Ordered by dependency: each topic reuses what the previous one introduced. Nothing here is implemented yet.
+Ordered by dependency: each topic reuses what the previous one introduced.
 
-## Next: logistic regression
+## Done
 
-It is the smallest step from linear regression: the same pipeline diagram with a sigmoid, a new loss, and no closed form. It also introduces classification metrics and train/test splits.
+All published topics have a lesson, a browser playground and a Python Code Lab, with numerical tests on both sides.
 
-| Aspect | Plan |
+| Topic | Delivered |
 |---|---|
-| Data | Synthetic 2-D Gaussian classes with controllable overlap, plus a linearly separable set (shows weights diverging without regularization). Real: Breast Cancer Wisconsin (569 × 30, in scikit-learn, CC BY 4.0), two standardized features for plots and all 30 for the applied run. |
-| Controlled demos | Sigmoid and log-odds. Cross-entropy versus squared error on probabilities (why MSE is a poor loss here). Gradient `Xᵀ(σ(Xw) − y)/n` checked against finite differences. Decision boundary moving during gradient descent. |
-| Diagram | `LinRegPipelineDiagram` extended: logit → σ → probability → cross-entropy → gradient → update. |
-| Compute | Browser (TypeScript) for 2-D; Code Lab: NumPy GD, PyTorch `BCEWithLogitsLoss`, scikit-learn `LogisticRegression` (lbfgs, its `n_iter_` only). |
-| Evaluation | Stratified train/test split with a fixed seed; accuracy, ROC/AUC, calibration; the threshold as a decision, not a model property. |
-| Failure cases | Separable data (‖w‖ → ∞ without L2), class imbalance (accuracy paradox), nonlinear boundary (XOR). |
-| Infrastructure | `DatasetSpec.split` gets an actual split implementation in `lib/data` (deterministic, stratified), tested for leakage (no shared indices; scaling fitted on train only). |
+| Linear regression | Lesson, playground (GD explorer, comparison, 2D/3D loss landscape, diabetes data), Code Lab (NumPy, PyTorch, scikit-learn). |
+| K-Means | Lesson, playground (Lloyd stepper in 2D/3D, initialization, elbow/silhouette, failure cases, Iris), Code Lab (NumPy, scikit-learn). |
+| **Logistic regression** | Lesson (sigmoid and log-odds, cross-entropy as Bernoulli likelihood, why not squared error, GD and Newton/L-BFGS, one step by hand, held-out evaluation, thresholds as cost decisions, ROC/AUC, calibration, failure cases, exercises); playground (decision boundary during GD with exact probability bands and the generating model's boundary, Breast Cancer pipeline with 2 vs 30 features, threshold/ROC/calibration explorer, XOR with and without x₁x₂, accuracy paradox, ‖w‖ growth on separable data); Code Lab (NumPy GD, PyTorch `BCEWithLogitsLoss` + SGD with weight decay on weights only, scikit-learn `LogisticRegression` with an independent optimality check). Infrastructure: `lib/data/split.ts` (seeded stratified split, train-only scaler) with a Python port and a cross-language test; `lib/ml/metrics.ts`. |
+| **MLP and backpropagation** | Lesson (why a hidden layer, model and shapes, activations, computational graph, backprop in matrix form, one backward pass by hand, training and hidden features, initialization, failure cases, exercises); playground (training explorer on XOR/moons/circles with a stratified held-out split, hidden-unit maps and probability map per epoch, node-by-node backprop on a 2-2-1 network, initialization scales, dead ReLUs); Code Lab (NumPy with hand-written backprop, PyTorch `nn.Sequential` + autograd from the same initial weights). |
+
+Deviations from the logistic-regression plan, and why:
+- The pipeline diagram is a new `LogRegPipelineDiagram`, not an extension of the linear-regression one: the extra nodes (logits, σ, labels) did not fit the existing layout.
+- The Code Lab uses two Breast Cancer features (or all 30 in scikit-learn): a 30-feature training matrix exceeds the trace limit (`MAX_ARRAY_LEN = 2000`).
+- A PR curve was not added: ROC, calibration and the confusion-matrix rates cover the lesson's claims; the imbalance case states that PR curves are the alternative.
+- The real data turned out to be linearly separable with 30 features, so the "unregularized separable data" failure case is shown on real data as well as on the synthetic set.
+
+Deviations from the MLP plan, and why:
+- MNIST is deferred: it needs the lazy-dataset infrastructure below. The 2-D datasets show every hidden unit and the whole boundary, which an image dataset cannot.
+- One hidden layer only. The lesson states how depth generalizes (each layer repeats the same two backward products); the Code Lab traces stay small.
+- The Code Lab traces per-unit summaries of the hidden layer instead of the n × H matrices (size); the browser recomputes and checks them.
+- Plain full-batch gradient descent; optimizers (momentum, Adam) remain a separate planned topic.
 
 ## Then
 
 | # | Topic | Data | Key demos and figures | Diagram | Compute |
 |---|---|---|---|---|---|
-| 2 | **MLP and backpropagation** | XOR, two moons, circles; MNIST subset (lazy download, 5–10k images) | Hidden-unit activations, decision boundary per epoch, a computational graph with values forward and gradients backward, dead ReLUs, initialization scale | Computational graph (solid forward, dashed backward; shared weights marked) | Browser autograd on scalars for XOR; PyTorch in the Code Lab with layer-level summaries (norms, histograms) instead of full tensors |
+| 2 | **MLP on MNIST** | MNIST subset (lazy download, 5–10k images) | Learned first-layer weights as images, misclassifications | Layer stack with shapes | PyTorch with layer-level summaries (norms, histograms) instead of full tensors |
 | 3 | **CNN** | MNIST / Fashion-MNIST (real images only) | A 3×3 kernel on a 6×6 image by hand; learned filters; feature maps of chosen images; misclassifications; rotation and translation sensitivity | Kernel sliding with shapes (C×H×W) and the layer stack | Small pretrained model plus recorded training trace (labelled as such); live inference on transformed inputs |
 | 4 | **RNN, LSTM, GRU** | Sine and copy/memory tasks (synthetic); one public energy or weather series with a chronological split | Hidden-state evolution, gradient norm across time steps (vanishing), gate values over a sequence | Unrolled cell with one shared weight set; LSTM gates and cell state | PyTorch, small hidden sizes; recorded traces for longer runs |
 | 5 | **Attention and Transformer** | A few short sentences with a fixed toy vocabulary; then a small public corpus | Q, K, V for 4 tokens computed by hand; attention matrix; masking; positional encodings | Q/K/V → scores → softmax → weighted sum, kept apart from learned embeddings | Browser for the 4-token example; a small pretrained model for inspection (labelled) |
 | 6 | **GNN** | 5-node graph by hand; Karate Club; Cora (lazy download) | Message passing round by round; over-smoothing as depth grows | Neighbourhood aggregation with shared weights | Browser for the 5-node graph; PyTorch for Cora |
 | 7 | **Autoencoders and generative models** | 2-D distributions (moons, spirals, mixtures); MNIST | Reconstructions and latent space (AE); KL term and samples (VAE); mode collapse (GAN); forward noising versus learned denoising (diffusion); density transformation (flows) | One diagram per framework. The deterministic AE is not labelled as a probabilistic generative model. | 2-D models live in the browser or a short Python run; image models as recorded traces or pretrained |
 
-Supporting topics to add alongside: PCA (after logistic regression; reuses the Iris data and the 3D foundation), regularized regression, cross-validation and data leakage, optimizers (SGD, momentum, Adam) on the existing loss-surface views.
+Supporting topics to add alongside: PCA ( reuses the Iris data and the 3D foundation), regularized regression, cross-validation and data leakage, optimizers (SGD, momentum, Adam) on the existing loss-surface views.
 
 ## Infrastructure needed before the deep-learning topics
 

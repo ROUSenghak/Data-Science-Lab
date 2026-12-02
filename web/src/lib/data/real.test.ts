@@ -65,3 +65,68 @@ describe("K-Means on Iris agrees with scikit-learn", () => {
     expect(Math.abs(best / ref - 1)).toBeLessThan(1e-12);
   });
 });
+
+describe("breast cancer (Wisconsin diagnostic)", () => {
+  it("matches its recorded checksum; 569 tumours, 212 malignant (y = 1)", async () => {
+    const { BREAST_CANCER } = await import("./real");
+    expect(sha(canonicalJson({ X: BREAST_CANCER.X, y: BREAST_CANCER.y }))).toBe(BREAST_CANCER.sha256);
+    expect(BREAST_CANCER.X.length).toBe(569);
+    expect(BREAST_CANCER.X[0]).toHaveLength(30);
+    expect(BREAST_CANCER.y.filter((v) => v === 1).length).toBe(212);
+  });
+
+  it("the browser split chooses the same test rows as the Python port, and the scaler uses them correctly", async () => {
+    const { BREAST_CANCER } = await import("./real");
+    const { prepareSplit } = await import("./split");
+    const ref = BREAST_CANCER.reference.split;
+    const s = prepareSplit(BREAST_CANCER.X, BREAST_CANCER.y, { testFraction: ref.test_fraction, seed: ref.seed });
+    expect(s.testIdx).toEqual(ref.test_idx);
+    s.scaler.mean.forEach((m, j) => expect(m / ref.train_mean[j] - 1).toBeLessThan(1e-12));
+    s.scaler.std.forEach((v, j) => expect(Math.abs(v / ref.train_std[j] - 1)).toBeLessThan(1e-12));
+  });
+
+  it.each(["fit_2d", "fit_all"] as const)("%s: the browser fit and test metrics agree with scikit-learn", async (key) => {
+    const { BREAST_CANCER } = await import("./real");
+    const { prepareSplit } = await import("./split");
+    const { lambdaFromC, logits, newton, predictProba } = await import("@/lib/ml/logreg");
+    const { auc, brier, calibration, logLossFromLogits, rocCurve } = await import("@/lib/ml/metrics");
+    const ref = BREAST_CANCER.reference[key];
+    const s = prepareSplit(BREAST_CANCER.X, BREAST_CANCER.y, { testFraction: 0.2, seed: 0, columns: ref.features });
+    const fit = newton(s.train, { lambda: lambdaFromC(ref.C, s.train.y.length) });
+    expect(fit.converged).toBe(true);
+    // scikit-learn ran with tol = 1e-12, so both are the same optimum to ~1e-8
+    fit.model.w.forEach((v, j) => expect(Math.abs(v - ref.coef[j])).toBeLessThan(1e-6));
+    expect(Math.abs(fit.model.b - ref.intercept)).toBeLessThan(1e-6);
+    const p = predictProba(s.test.X, fit.model);
+    p.forEach((v, i) => expect(Math.abs(v - ref.test_p[i])).toBeLessThan(1e-6));
+    // metrics computed from scikit-learn's own probabilities, so they test the metric code exactly
+    const y = s.test.y;
+    expect(auc(rocCurve(y, ref.test_p))).toBeCloseTo(ref.test_auc, 14);
+    expect(brier(y, ref.test_p)).toBeCloseTo(ref.test_brier, 14);
+    expect(logLossFromLogits(y, logits(s.test.X, fit.model))).toBeCloseTo(ref.test_log_loss, 7);
+    const bins = calibration(y, ref.test_p, 10);
+    expect(bins).toHaveLength(ref.calibration.fraction_positive.length);
+    bins.forEach((b, k) => {
+      expect(b.fracPos).toBeCloseTo(ref.calibration.fraction_positive[k], 14);
+      expect(b.meanP).toBeCloseTo(ref.calibration.mean_predicted[k], 14);
+    });
+  });
+});
+
+describe("breast cancer: claims made by the lesson", () => {
+  it("with all 30 features the training rows are linearly separable, so λ = 0 has no minimizer and overfits", async () => {
+    const { breastCancerFits } = await import("@/labs/logistic-regression/realData");
+    const { loss, predictProba } = await import("@/lib/ml/logreg");
+    const [two, all, unpen] = breastCancerFits();
+    const tr = unpen.split.train;
+    // every training row on the correct side of the line: a separating hyperplane exists
+    predictProba(tr.X, unpen.model).forEach((p, i) => expect(p >= 0.5).toBe(tr.y[i] === 1));
+    // scaling it up lowers the loss further: the infimum 0 is not attained
+    expect(loss(tr, { w: unpen.model.w.map((v) => 2 * v), b: 2 * unpen.model.b })).toBeLessThan(loss(tr, unpen.model));
+    // and the overconfident model is worse on the held-out rows than the penalized one
+    expect(unpen.testLogLoss).toBeGreaterThan(10 * all.testLogLoss);
+    expect(unpen.brier).toBeGreaterThan(all.brier);
+    // two features are not separable: the penalized fit leaves training errors
+    expect(predictProba(two.split.train.X, two.model).some((p, i) => p >= 0.5 !== (two.split.train.y[i] === 1))).toBe(true);
+  });
+});

@@ -3,6 +3,7 @@
  * kmeans.generateClusters, kmeans.generateClusters3D). The processes below transcribe that code;
  * synthetic.test.ts checks the statements that can be checked (sizes, seeds, group proportions).
  */
+import type { GaussianConfig } from "@/lib/ml/classification";
 import type { ClusterDataKind } from "@/lib/ml/kmeans";
 import type { DataConfig } from "@/lib/ml/linreg";
 import type { DatasetSpec } from "./spec";
@@ -66,5 +67,43 @@ export function clusterSyntheticSpec(kind: ClusterDataKind, label: string, n: nu
     provenance: { kind: "synthetic", process: CLUSTER_PROCESS[kind](s), seed, generator: "kmeans.generateClusters (mulberry32 + Box–Muller), in the browser" },
     preprocessing: added ? [`${added} point(s) added by hand.`] : ["None."],
     split: "None: clustering is evaluated on the data it partitions.",
+  };
+}
+
+export type LogRegSynthetic =
+  | ({ kind: "gaussian" } & GaussianConfig)
+  | { kind: "separable"; n: number; margin: number; seed: number }
+  | { kind: "xor"; n: number; spread: number; seed: number };
+
+/** Specs of lib/ml/classification.ts generators (generateGaussian, generateSeparable, generateXor). */
+export function logregSyntheticSpec(c: LogRegSynthetic, split = "None: the figure studies the fit and the optimizer on the data being fitted."): DatasetSpec {
+  const process: Record<LogRegSynthetic["kind"], string[]> = {
+    gaussian:
+      c.kind === "gaussian"
+        ? [
+            `n_1 = \\operatorname{round}(${c.positiveFraction}\\cdot ${c.n}) \\text{ points of class 1, the rest class 0}`,
+            `x \\mid y \\sim \\mathcal N\\big(\\pm\\tfrac{${c.separation}}{2}\\cdot\\tfrac{(1,1)}{\\sqrt 2},\\ I\\big)\\quad (+ \\text{ for } y = 1)`,
+          ]
+        : [],
+    separable: c.kind === "separable" ? ["x \\sim \\mathcal U([-3,3]^2),\\quad y = [\\,0.8x_1 + 0.6x_2 > 0\\,]", `\\text{points with } |0.8x_1 + 0.6x_2| < ${c.margin} \\text{ rejected}`] : [],
+    xor: c.kind === "xor" ? [`\\text{4 equal blobs } \\mathcal N\\big((\\pm1.5, \\pm1.5),\\ ${c.spread}^2 I\\big)`, "y = 1 \\text{ for the blobs with } x_1x_2 > 0"] : [],
+  };
+  const name = { gaussian: "Synthetic: two Gaussian classes", separable: "Synthetic: linearly separable", xor: "Synthetic: XOR" }[c.kind];
+  return {
+    id: `logreg-${c.kind}`,
+    name,
+    task: "classification",
+    modality: "tabular",
+    n: c.n,
+    sample: "One point xᵢ ∈ ℝ² and its class yᵢ ∈ {0, 1}.",
+    shape: `X \\in \\mathbb R^{${c.n}\\times 2},\\ \\mathbf y \\in \\{0,1\\}^{${c.n}}`,
+    inputs: [
+      { name: "x₁", tex: "x_1", description: "First coordinate", type: "continuous" },
+      { name: "x₂", tex: "x_2", description: "Second coordinate", type: "continuous" },
+    ],
+    target: { name: "class", tex: "y", description: "Class label (0 or 1)", type: "categorical" },
+    provenance: { kind: "synthetic", process: process[c.kind], seed: c.seed, generator: "lib/ml/classification.ts (mulberry32 + Box–Muller), in the browser" },
+    preprocessing: ["None: the features are already on a common scale."],
+    split,
   };
 }

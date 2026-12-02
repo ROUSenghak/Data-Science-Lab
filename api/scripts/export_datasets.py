@@ -13,10 +13,15 @@ import hashlib
 import json
 from pathlib import Path
 
+import math
+
 import numpy as np
 import sklearn
+from sklearn.calibration import calibration_curve
 from sklearn.cluster import KMeans
-from sklearn.datasets import load_diabetes, load_iris
+from sklearn.datasets import load_breast_cancer, load_diabetes, load_iris
+from sklearn.linear_model import LogisticRegression
+from sklearn.metrics import brier_score_loss, log_loss, roc_auc_score
 
 OUT = Path(__file__).resolve().parents[2] / "web" / "src" / "data" / "real"
 
@@ -97,9 +102,100 @@ def iris() -> dict:
     }
 
 
+# ---------------------------------------------------------------- the browser's split, ported
+
+
+def mulberry32(seed: int):
+    """Port of web/src/lib/ml/random.ts (mulberry32): the same floats in [0, 1) for the same seed."""
+    M = 0xFFFFFFFF
+    a = seed & M
+
+    def nxt() -> float:
+        nonlocal a
+        a = (a + 0x6D2B79F5) & M
+        t = a
+        t = ((t ^ (t >> 15)) * (t | 1)) & M
+        t = (t ^ ((t + (((t ^ (t >> 7)) * (t | 61)) & M)) & M)) & M
+        return ((t ^ (t >> 14)) & M) / 4294967296
+
+    return nxt
+
+
+def stratified_split(y: list[int], test_fraction: float, seed: int) -> tuple[list[int], list[int]]:
+    """Port of web/src/lib/data/split.ts: per class (ascending), Fisher-Yates shuffle, first round(f * n_c) to test."""
+    rnd = mulberry32(seed)
+    train: list[int] = []
+    test: list[int] = []
+    for c in sorted(set(y)):
+        idx = [i for i, v in enumerate(y) if v == c]
+        for i in range(len(idx) - 1, 0, -1):
+            j = math.floor(rnd() * (i + 1))
+            idx[i], idx[j] = idx[j], idx[i]
+        k = math.floor(test_fraction * len(idx) + 0.5)
+        test += idx[:k]
+        train += idx[k:]
+    return sorted(train), sorted(test)
+
+
+BC_FEATURES_2D = [0, 1]  # mean radius, mean texture
+BC_SPLIT = {"seed": 0, "test_fraction": 0.2}
+
+
+def breast_cancer() -> dict:
+    d = load_breast_cancer()
+    # Positive class = malignant (scikit-learn codes malignant as 0, benign as 1).
+    arrays = {"X": [[num(v) for v in row] for row in d.data], "y": [int(1 - v) for v in d.target]}
+    X = np.array(arrays["X"], dtype=float)
+    y = np.array(arrays["y"])
+    train, test = stratified_split(arrays["y"], BC_SPLIT["test_fraction"], BC_SPLIT["seed"])
+    mu, sd = X[train].mean(axis=0), X[train].std(axis=0)  # fitted on the training rows only
+    Z = (X - mu) / sd
+
+    def fit(cols: list[int]) -> dict:
+        C = 1.0
+        m = LogisticRegression(C=C, tol=1e-12, max_iter=100000).fit(Z[np.ix_(train, cols)], y[train])
+        p = m.predict_proba(Z[np.ix_(test, cols)])[:, 1]
+        frac, mean_p = calibration_curve(y[test], p, n_bins=10, strategy="uniform")
+        return {
+            "features": cols,
+            "C": C,
+            "coef": [float(v) for v in m.coef_[0]],
+            "intercept": float(m.intercept_[0]),
+            "test_p": [float(v) for v in p],
+            "test_accuracy": float(np.mean((p >= 0.5) == y[test])),
+            "test_auc": float(roc_auc_score(y[test], p)),
+            "test_brier": float(brier_score_loss(y[test], p)),
+            "test_log_loss": float(log_loss(y[test], p)),
+            "calibration": {"fraction_positive": [float(v) for v in frac], "mean_predicted": [float(v) for v in mean_p]},
+        }
+
+    return {
+        "id": "breast-cancer-wisconsin",
+        "name": "Breast Cancer Wisconsin (Diagnostic)",
+        "source": "W. Wolberg, O. Mangasarian, N. Street, W. Street (1993), Breast Cancer Wisconsin (Diagnostic), UCI Machine Learning Repository, doi:10.24432/C5DW2B. Features computed from digitized images of fine-needle aspirates of breast masses (Street, Wolberg & Mangasarian, 1993). Copy bundled with scikit-learn (load_breast_cancer).",
+        "url": "https://archive.ics.uci.edu/dataset/17/breast+cancer+wisconsin+diagnostic",
+        "license": "CC BY 4.0 (UCI Machine Learning Repository)",
+        "exported_with": f"scikit-learn {sklearn.__version__}",
+        "feature_names": [str(f) for f in d.feature_names],
+        "class_names": ["benign", "malignant"],
+        **arrays,
+        "sha256": checksum(arrays),
+        "reference": {
+            "n": len(y),
+            "positives": int(y.sum()),
+            "mean": [float(v) for v in X.mean(axis=0)],
+            "std": [float(v) for v in X.std(axis=0)],
+            "split": {**BC_SPLIT, "test_idx": test, "train_mean": [float(v) for v in mu], "train_std": [float(v) for v in sd]},
+            # scikit-learn LogisticRegression (lbfgs, L2, C = 1) on the standardized training rows
+            "fit_2d": fit(BC_FEATURES_2D),
+            "fit_all": fit(list(range(X.shape[1]))),
+        },
+    }
+
+
 def main() -> None:
     OUT.mkdir(parents=True, exist_ok=True)
-    for name, data in [("diabetes-bmi.json", diabetes_bmi()), ("iris.json", iris())]:
+    for name, data in [("diabetes-bmi.json", diabetes_bmi()), ("iris.json", iris()), ("breast-cancer.json", breast_cancer())]:
         (OUT / name).write_text(json.dumps(data, indent=None, separators=(",", ":")) + "\n")
         print(f"wrote {OUT / name} ({data['sha256'][:12]}…)")
 

@@ -6,39 +6,11 @@ import { fmt, texNum, texSq } from "@/lib/format";
 import { argmin, distanceMatrix, objective, updateCentroids, type Vec2 } from "@/lib/ml/kmeans";
 import { distanceTex } from "@/labs/k-means/explorers";
 import { ClusterTag } from "@/labs/k-means/plots";
-import { Check, Explain } from "../Inspector";
+import { ArrayCheck, Check, Explain } from "../Inspector";
 import type { KFrame } from "./trace";
 import { iterationOf } from "./trace";
 
 const TOL = 1e-9; // float64
-
-/** Agreement of a whole traced array with a browser recomputation (max absolute difference). */
-function ArrayCheck({ label, traced, recomputed, tol = TOL, refLabel = "browser recomputation" }: { label: ReactNode; traced: number[] | null | undefined; recomputed: number[]; tol?: number; refLabel?: string }) {
-  if (!traced || traced.length !== recomputed.length || !traced.every(Number.isFinite)) {
-    return <div className="text-[12px] text-fg-3">Cross-check unavailable.</div>;
-  }
-  let diff = 0;
-  let scale = 1;
-  traced.forEach((v, i) => {
-    diff = Math.max(diff, Math.abs(v - recomputed[i]));
-    scale = Math.max(scale, Math.abs(recomputed[i]));
-  });
-  const ok = diff <= tol * scale;
-  return (
-    <div className="flex items-start gap-1.5 text-[12px] text-fg-2" title={`Passes if max |Δ| ≤ ${tol} · max(1, |value|) over ${traced.length} values.`}>
-      <span className={ok ? "text-ok" : "text-bad"} aria-hidden>
-        {ok ? "✓" : "✗"}
-      </span>
-      <span>
-        {label}: all {traced.length} values match the {refLabel}
-        <span className="text-fg-3">
-          {" "}· max |Δ| = {diff === 0 ? "0" : diff.toExponential(1)} {ok ? "≤" : ">"} tol {tol.toExponential(0)}
-        </span>
-        {!ok && <b className="text-bad"> mismatch</b>}
-      </span>
-    </div>
-  );
-}
 
 /** Exact agreement of two integer arrays (labels). */
 function LabelCheck({ label, a, b }: { label: ReactNode; a: number[] | null | undefined; b: number[] }) {

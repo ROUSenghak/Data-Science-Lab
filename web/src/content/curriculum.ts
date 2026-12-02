@@ -41,6 +41,32 @@ export const LINEAR_REGRESSION_SECTIONS = [
   { id: "exercises", title: "Exercises" },
 ];
 
+export const LOGISTIC_REGRESSION_SECTIONS = [
+  { id: "problem", title: "Problem and data" },
+  { id: "model", title: "Model and specification" },
+  { id: "sigmoid", title: "Sigmoid and log-odds" },
+  { id: "loss", title: "Cross-entropy" },
+  { id: "gradient-descent", title: "Gradient descent" },
+  { id: "numerical-example", title: "One step by hand" },
+  { id: "evaluation", title: "Evaluation and thresholds" },
+  { id: "limitations", title: "Assumptions and failure cases" },
+  { id: "implementation", title: "Implementation" },
+  { id: "exercises", title: "Exercises" },
+];
+
+export const MLP_SECTIONS = [
+  { id: "problem", title: "Why a hidden layer" },
+  { id: "model", title: "Model and specification" },
+  { id: "graph", title: "Computational graph and chain rule" },
+  { id: "backprop", title: "Backpropagation in matrix form" },
+  { id: "numerical-example", title: "One backward pass by hand" },
+  { id: "training", title: "Training and hidden features" },
+  { id: "initialization", title: "Initialization" },
+  { id: "limitations", title: "Failure cases" },
+  { id: "implementation", title: "Implementation" },
+  { id: "exercises", title: "Exercises" },
+];
+
 export const K_MEANS_SECTIONS = [
   { id: "problem", title: "Problem and data" },
   { id: "objective", title: "The objective" },
@@ -74,6 +100,22 @@ export const TOPICS: Topic[] = [
     ],
   },
   {
+    slug: "logistic-regression",
+    title: "Logistic Regression",
+    module: "Classical Machine Learning",
+    summary: "Probabilities from a linear score, the cross-entropy loss, and how to evaluate and threshold a classifier honestly.",
+    learn: "/learn/machine-learning/logistic-regression",
+    playground: "/labs/logistic-regression",
+    codeLab: "/code-lab/logistic-regression",
+    frameworks: ["NumPy", "PyTorch", "scikit-learn"],
+    sections: LOGISTIC_REGRESSION_SECTIONS,
+    playgroundSections: [
+      { id: "boundary", title: "Decision boundary and gradient descent", keywords: "logistic sigmoid classification boundary probability learning rate regularization" },
+      { id: "real-data", title: "Breast cancer: thresholds, ROC and calibration", keywords: "breast cancer wisconsin real dataset threshold roc auc calibration precision recall confusion matrix split standardize leakage" },
+      { id: "failure-cases", title: "Logistic regression failure cases", keywords: "xor nonlinear class imbalance accuracy paradox separable regularization weights diverge" },
+    ],
+  },
+  {
     slug: "k-means",
     title: "K-Means Clustering",
     module: "Classical Machine Learning",
@@ -88,6 +130,23 @@ export const TOPICS: Topic[] = [
       { id: "initialization", title: "Initialization and local minima", keywords: "kmeans k-means++ random seed init local minimum restarts n_init" },
       { id: "choosing-k", title: "Choosing K: elbow and silhouette", keywords: "kmeans number of clusters elbow silhouette inertia" },
       { id: "failure-cases", title: "K-Means failure cases", keywords: "kmeans non-spherical elongated rings moons unequal iris" },
+    ],
+  },
+  {
+    slug: "mlp",
+    title: "MLP and Backpropagation",
+    module: "Deep Learning Foundations",
+    summary: "A hidden layer learns features that a linear model cannot; backpropagation computes every gradient with the chain rule in one backward pass.",
+    learn: "/learn/deep-learning/mlp",
+    playground: "/labs/mlp",
+    codeLab: "/code-lab/mlp",
+    frameworks: ["NumPy", "PyTorch"],
+    sections: MLP_SECTIONS,
+    playgroundSections: [
+      { id: "training", title: "Training an MLP: hidden features and decision boundary", keywords: "mlp neural network hidden layer units moons circles xor tanh relu train test" },
+      { id: "backprop", title: "Backpropagation node by node", keywords: "backpropagation chain rule computational graph autograd gradient" },
+      { id: "initialization", title: "Initialization scale and symmetry", keywords: "initialization zero init symmetry saturation saddle plateau xavier" },
+      { id: "dead-relu", title: "Dead ReLU units", keywords: "relu dead units learning rate" },
     ],
   },
 ];
@@ -124,7 +183,7 @@ export const PLANNED: PlannedModule[] = [
     title: "Classical Machine Learning",
     topics: [
       { published: "linear-regression" },
-      "Logistic regression",
+      { published: "logistic-regression" },
       "Regularized regression (ridge, lasso)",
       "K-nearest neighbours",
       "Decision trees, random forests, gradient boosting",
@@ -138,8 +197,7 @@ export const PLANNED: PlannedModule[] = [
   {
     title: "Deep Learning Foundations",
     topics: [
-      "Neurons, activations and the MLP",
-      "Computational graphs and backpropagation",
+      { published: "mlp" },
       "Automatic differentiation",
       "SGD, momentum and Adam; samples, batches, iterations, epochs",
       "Initialization, normalization, dropout and regularization",

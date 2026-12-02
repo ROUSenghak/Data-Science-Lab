@@ -4,13 +4,15 @@ An interactive platform for learning data science: the mathematics, an in-browse
 
 **Read the math → explore the code → execute it → watch the model learn → inspect each intermediate value.**
 
-Two complete vertical slices: **linear regression** and **K-Means clustering**.
+Four complete vertical slices: **linear regression**, **logistic regression**, **K-Means clustering** and **MLP and backpropagation**.
 
 Each topic has three environments, linked to each other by a tab bar on every page of the topic:
 
 | Topic | Learn | Playground (browser, TypeScript) | Code Lab (real Python) |
 |---|---|---|---|
 | Linear regression | `/learn/machine-learning/linear-regression` | `/labs/linear-regression` | `/code-lab/linear-regression?framework=numpy\|pytorch\|sklearn` |
+| Logistic regression | `/learn/machine-learning/logistic-regression` | `/labs/logistic-regression` | `/code-lab/logistic-regression?framework=numpy\|pytorch\|sklearn` |
+| MLP and backpropagation | `/learn/deep-learning/mlp` | `/labs/mlp` | `/code-lab/mlp?framework=numpy\|pytorch` |
 | K-Means | `/learn/machine-learning/k-means` | `/labs/k-means` | `/code-lab/k-means?framework=numpy\|sklearn` |
 
 Catalogues: `/learn` (topics, plus the planned curriculum in one collapsed list), `/labs`, `/code-lab`. Only published topics appear in navigation and search; the planned curriculum lives in `web/src/content/curriculum.ts` (`PLANNED`). Old links redirect: `/code-lab?framework=…` → `/code-lab/linear-regression?framework=…`, `/projects` → `/learn`.
@@ -33,7 +35,7 @@ Open http://localhost:3000. The web app proxies `/api/py/*` to the Python servic
 api/                         Python execution service (FastAPI)
   app/engine.py              template parsing, parameter substitution, line tracer, serialization
   app/experiments/__init__.py  experiment registry: params, steps, watch expressions, honesty notes
-  app/experiments/templates/   runnable scripts: linreg_{numpy,pytorch,sklearn}.py, kmeans_{numpy,sklearn}.py
+  app/experiments/templates/   runnable scripts: linreg_{numpy,pytorch,sklearn}.py, logreg_{numpy,pytorch,sklearn}.py, mlp_{numpy,pytorch}.py, kmeans_{numpy,sklearn}.py
   app/main.py                GET /experiments, GET /experiments/{id}, POST /experiments/{id}/run
   tests/                     numerical correctness tests (test_linear_regression.py, test_kmeans.py)
   scripts/export_fixtures.py writes a real NumPy trajectory for the TypeScript tests
@@ -48,7 +50,8 @@ web/src/
   components/diagram/        hand-drawn conceptual diagrams (SketchFigure, SketchBox, SketchArrow, …), semantic colours
   lib/sketch/rough.ts        deterministic sketch geometry, seeded by element id (no dependency)
   lib/data/                  DatasetSpec (provenance, shapes, variables, split), summaries, real-data loaders, synthetic specs
-  data/real/*.json           small real datasets (diabetes BMI, Iris) with source, licence, SHA-256 and NumPy reference values
+  lib/data/split.ts          seeded stratified train/test split and a scaler fitted on training rows only (ported to Python for cross-checks)
+  data/real/*.json           small real datasets (diabetes BMI, Iris, Breast Cancer Wisconsin) with source, licence, SHA-256 and NumPy/scikit-learn reference values
   components/data/           DatasetCard: compact spec table + sample preview + statistics
   lib/ml/                    pure TypeScript math (linreg, kmeans, seeded RNG) and its tests
   lib/ml/gdTimeline.ts       gradient descent as displayable frames, convergence regime, eigen-direction errors, run summaries
@@ -58,11 +61,20 @@ web/src/
   components/plot3d/         reusable 3D plot (three.js + React Three Fiber): axes, labels, camera, primitives, WebGL fallback
   components/                layout (header, search, theme), math (KaTeX), plot (SVG Chart), code (CodeView), ui
   labs/linear-regression/    plots, gradient-descent explorer, two-run comparison, 2D/3D loss landscape, real-data section, pipeline diagram, playground, lesson widgets
+  lib/ml/logreg.ts           logistic regression: stable sigmoid and cross-entropy, gradient, GD, Newton (reference optimum), exact probability bands
+  lib/ml/metrics.ts          confusion matrix, rates, ROC/AUC (ties handled), calibration bins, Brier score, log-loss from logits
+  lib/ml/classification.ts   seeded two-class generators: Gaussian classes (with the Bayes-optimal model), separable, XOR
+  labs/logistic-regression/  class plot with exact probability bands, sigmoid explorer, CE-vs-MSE gradient, boundary GD explorer, threshold/ROC/calibration explorer, failure cases, pipeline diagram
+  lib/ml/mlp.ts              one-hidden-layer MLP: forward, hand-written backprop, GD with snapshots, dead units, grid evaluation
+  lib/ml/autograd.ts         scalar reverse-mode autograd (for the node-by-node backprop view)
+  labs/mlp/                  probability map, hidden-unit maps, backprop graph stepper, training explorer, init and dead-ReLU experiments, layer diagram
   labs/k-means/              cluster plot (Voronoi cells), objective plot, Lloyd stepper (2D and 3D), init comparison, elbow, Lloyd-cycle diagram, lesson widgets
   codelab/                   API client, wire types, snapshot folding, linear-regression Inspector and CodeLab
   codelab/useCodeLab.ts      lab-independent state: load, run, replay, keyboard (shared by every Code Lab page)
   codelab/shell.tsx          lab-independent UI: toolbar, code panel, output, variables, callouts
   codelab/kmeans/            K-Means trace helpers, inspector and page component
+  codelab/logreg/            logistic-regression trace helpers, inspector and page component
+  codelab/mlp/               MLP inspector (browser recomputation of every layer from traced parameters) and page component
   app/                       routes (Next.js App Router)
 ```
 
@@ -85,6 +97,24 @@ web/src/
 The Playground and the lesson widgets run a TypeScript implementation in the browser so they respond instantly. They are labelled "Runs in browser (TypeScript)". `web/src/lib/ml/linreg.test.ts` checks that implementation against a trajectory produced by the real NumPy experiment (to 1e-10) and against scikit-learn's closed-form solution.
 
 Loss-surface contours are exact. The MSE is quadratic, so its level sets are ellipses computed from the Hessian's eigendecomposition; nothing is sampled or interpolated.
+
+### Logistic regression specifics
+
+- **One convention everywhere** (NumPy template, TypeScript, tests): positive class y = 1; predict positive iff p ≥ t; loss = mean of softplus(z) − y·z (never log of a rounded probability) + (λ/2)‖w‖², intercept not penalized; scikit-learn's C maps to λ = 1/(C·n).
+- **Leakage-free evaluation.** Every real-data metric comes from a stratified, seeded train/test split; the scaler is fitted on the training rows only. The browser split (`lib/data/split.ts`) is ported to Python (`export_datasets.py`), and a test checks that both choose the same 113 test rows of Breast Cancer Wisconsin. The Code Lab uses scikit-learn's `train_test_split(stratify=y)`.
+- **Reference optimum.** `newton()` (IRLS with backtracking, pure Newton steps once ‖∇L‖ < 1e-6) gives L*; on the real data it matches scikit-learn (run at tol 1e-12) to 1e-6. Its `converged` flag means ‖∇L‖ < tol: on separable data without a penalty there is no minimizer, so tests check that scaling θ up still lowers the loss.
+- **What scikit-learn's default solver delivers.** L-BFGS stops at a gradient of 1e-4. Measured against the exact Newton optimum: coefficients agree to ~1e-3 with 2 features and ~2e-2 with 30 correlated features; the loss to ~1e-8 and ~3e-6. The Code Lab reports this instead of claiming equality.
+- **Real data finding used in the lesson.** With all 30 features the 456 training tumours are linearly separable; without a penalty ‖w‖ runs off (Newton stops at ≈ 7000) and the test log-loss is 9.74 instead of 0.038 (tested).
+- **Probability bands are exact.** z is linear in x, so each band of p is a strip between two parallel lines, clipped to the plot (no raster).
+- The 30-feature training matrix (> 2000 values) is not traced in the Code Lab; coefficients, probabilities and metrics are, and the page says what the browser cannot recompute.
+
+### MLP specifics
+
+- **One hidden layer, written out.** `lib/ml/mlp.ts` and `mlp_numpy.py` use the same shapes (W₁ is d × H) and the same four backward products; the TypeScript backprop reproduces two NumPy runs (tanh, ReLU) to 1e-12, and PyTorch's autograd reproduces the NumPy gradients to 2e-5 (float32). Both frameworks start from the same NumPy-drawn weights.
+- **Traces carry summaries, not n × H matrices.** Tracing Z₁, A₁ and dZ₁ every epoch would make a run ~10 MB. The parameters, their gradients and p are traced in full; the hidden layer is recorded as per-unit means and active fractions, and the browser recomputes the matrices from the traced parameters and checks them against those summaries.
+- **The decision boundary is a grid, and says so.** An MLP's boundary is nonlinear, so the probability map is a 48 × 48 grid of exact evaluations at cell centres (no interpolation, no contour fitting).
+- **Claims in the experiments are computed, then verified once by hand.** Initialization: scale 0 never moves (gradients exactly 0), 0.1 sits on a plateau, 8 starts saturated and recovers on this problem, 1 trains steadily. Dead ReLUs: on the moons data, η ≥ 10 kills several of 8 units within 50 epochs while η ≤ 6 kills none (probed before the text was written; the page states the numbers of the current run).
+- The scalar autograd engine (`lib/ml/autograd.ts`) exists for the node-by-node view; it is tested against the matrix backprop.
 
 ### K-Means specifics
 
@@ -170,7 +200,11 @@ What the gradient-descent explorer shows (`labs/linear-regression/GradientDescen
 - `web/src/labs/linear-regression/LossLandscapeView.test.tsx` (jsdom, 5 tests, three.js stubbed): the 3D view receives exactly the computed frame (θₜ, path, pending update, box top); switching 2D ↔ 3D keeps the playback position; changing η recomputes the same run; the *loss* stage and hovered equation terms reach the 3D view; without WebGL the 3D option is disabled and the 2D view stays.
 - `web/src/lib/ml/kmeans3d.test.ts`, `web/src/labs/k-means/KMeans3DExplorer.test.tsx` (7 tests): 3D distances use every feature; every 3D half-step equals an independent recomputation and J never increases; the 3D figure gets the computed phases and falls back to two projections without WebGL. One empirical, seed-specific test backs the lesson's claim (3 features recover the groups, the first 2 cannot).
 - `web/src/lib/ml/linreg.edge.test.ts`, `centering.test.ts`, `labs/linear-regression/example.test.ts` (16 tests): a constant feature (singular normal equations: minimum-norm solution, λ_min = 0, κ = ∞, GD still reaches a minimizer); η exactly at 2/λ_max neither converges nor diverges; overflow stops the run without NaN frames; centering never increases κ and keeps the fitted line (200 random datasets); the excess-loss quadratic form; the lesson's hand-worked step in exact fractions.
-- `web/src/lib/data/real.test.ts` (7 tests): SHA-256 of the bundled real data; least squares, Hessian eigenvalues and Iris statistics agree with NumPy; best-of-10 K-Means on Iris reaches scikit-learn's inertia (rel. 1e-12).
+- `api/tests/test_logistic_regression.py` (32 tests): every traced forward pass, loss, gradient and update equals the formula (with and without λ, both datasets); gradients match finite differences; GD reaches an independent Newton solve; the split is stratified, reproduced from the seed, and the scaler uses training rows only (training statistics differ from all-row statistics); PyTorch matches NumPy and `.grad` is the data term only; scikit-learn's objective is within its tolerance of the Newton optimum; confusion counts match the threshold; Breast Cancer has 212 malignant tumours with y = 1; invalid parameters (422).
+- `web/src/lib/ml/logreg.test.ts`, `metrics.test.ts`, `lib/data/split.test.ts`, `labs/logistic-regression/*.test.ts(x)` (37 tests): GD reproduces the NumPy trajectory to 1e-12; sigmoid and cross-entropy at extreme logits; Hessian against finite differences; Newton converges and GD approaches it; large-sample fits approach the Bayes-optimal model; separable data (‖w‖ grows without λ, bounded with λ); XOR (chance for a line, > 97% with x₁x₂); AUC equals the pairwise-ranking probability (with ties); ROC points equal the confusion at their threshold; calibration bins; the accuracy paradox; split disjointness, stratification, determinism and no leakage; exact probability bands; the hand-worked step in exact fractions; the threshold explorer's counts.
+- `api/tests/test_mlp.py` (17 tests): every traced hidden layer (via its summaries), output, loss, gradient and update equals an independent recomputation; gradients match finite differences for tanh and ReLU on all three datasets; PyTorch autograd reproduces the NumPy backprop over 40 epochs; zero initialization never moves and identical units stay identical; the final evaluation belongs to the trained network; same data and initial weights across frameworks; the largest run stays within the limits; invalid parameters (422).
+- `web/src/lib/ml/mlp.test.ts` (10 tests): the browser backprop reproduces two NumPy runs to 1e-12; finite differences for tanh, ReLU and sigmoid; scalar autograd equals the matrix backprop; symmetry; XOR solved by 4 tanh units; a dead ReLU unit gets exactly zero gradient; snapshots hold θ_t with quantities evaluated at θ_t.
+- `web/src/lib/data/real.test.ts` (12 tests): SHA-256 of the bundled real data; least squares, Hessian eigenvalues and Iris statistics agree with NumPy; best-of-10 K-Means on Iris reaches scikit-learn's inertia (rel. 1e-12); Breast Cancer: same test rows as the Python split, scaler statistics, coefficients and test probabilities equal scikit-learn's, AUC, Brier, log-loss and calibration bins equal scikit-learn's to 1e-14; separability of the 30-feature training set.
 - `web/src/lib/sketch/rough.test.ts` (4 tests): sketch geometry is deterministic per id and stays within a few pixels of the exact shape.
 - `web/src/labs/k-means/KMeansLab.test.tsx`, `labs/linear-regression/RealData.test.tsx` (jsdom, 3 tests): loading Iris labels the data as real with its source; the centering experiment shows its result only after the learner runs it.
 - `kmeans.test.ts` also checks what the K-Means animation claims: per-cluster Jⱼ sum to J, and the points ringed "will switch" after an update are exactly those the next assignment changes.
@@ -183,7 +217,7 @@ See [docs/AUTHORING.md](docs/AUTHORING.md). In short: pure maths in `web/src/lib
 
 - Next.js 16 with Cache Components; all pages prerender statically. Client components that read the URL (`useSearchParams`) sit inside `<Suspense>`.
 - Plot colours use the roles defined in `globals.css` (`--viz-model`, `--viz-residual`, `--viz-alt`, …), with separate light and dark values. Every chart has axis labels, a legend, hover values and a data-table view.
-- The execution service serializes runs with a lock, because tracing and stdout capture are process-global. Run time is bounded by parameter ranges (epochs ≤ 200, n ≤ 100) and by a 10 s / 5000-snapshot budget checked between template lines.
+- The execution service serializes runs with a lock, because tracing and stdout capture are process-global. Run time is bounded by parameter ranges (epochs ≤ 200, n ≤ 100 for linear regression, n ≤ 400 for logistic regression) and by a 10 s / 5000-snapshot budget checked between template lines.
 
 ### Readiness
 

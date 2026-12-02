@@ -53,6 +53,11 @@ Describe every dataset with a `DatasetSpec` (`web/src/lib/data/spec.ts`) and sho
 3. Test the checksum, and that the browser maths agrees with the reference statistics.
 4. Never substitute data silently. If a dataset is missing, say so on the page.
 
+**Splits and preprocessing.** Whenever a metric is meant to estimate performance on new data, split first and fit every preprocessing step on the training rows only:
+1. Use `prepareSplit` (`lib/data/split.ts`): seeded, stratified, scaler fitted on train and applied to test. In Python templates use `train_test_split(..., stratify=y, random_state=seed)` and fit scalers on `X_train`.
+2. State the protocol in the spec's `split` field (sizes, seed, what the metrics are computed on), and test it: disjoint and complete indices, class proportions, and that changing test rows changes nothing about training (`split.test.ts`).
+3. If a page lets the learner tune something (a threshold, λ) on the test rows, say that this spends the test set.
+
 Larger datasets (MNIST and up) must not be committed. Plan for lazy download into a cache directory with a checksum, a clear "not downloaded" state in the UI, and small deterministic subsets for interactive use.
 
 **User uploads** are not supported yet. Add them per topic, once that topic validates schema, size, missing values and task compatibility. Never execute uploaded content.
@@ -72,5 +77,7 @@ Each experiment answers one question ("Does centering matter here?"). It has a d
 2. Register an `Experiment` in `api/app/experiments/__init__.py`: params with ranges, step titles and summaries, watch expressions (script variables → canonical state), and notes on what is library code versus our own.
 3. Test every traced step against an independent recomputation (`api/tests/`).
 4. In `web/src/codelab/<topic>/`, add a state type, an inspector and a page built on `useCodeLab` and `shell.tsx`. Mark the panel that holds the current step's quantities with `emphasis`. Make secondary panels `collapsible`. Show `ProvenanceKey` under the equations.
+
+Shared checks: `Check` (scalar) and `ArrayCheck` (whole array) in `codelab/Inspector.tsx` compare a traced value with a browser recomputation and print the tolerance. When the browser cannot recompute something (e.g. an untraced large matrix), say so instead of showing a check.
 
 Never show internals of a library call that were not traced. For future deep-learning traces, serialize shapes, norms, summaries and selected slices instead of whole tensors (the engine caps arrays at `MAX_ARRAY_LEN`).

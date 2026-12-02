@@ -109,3 +109,66 @@ export interface RunResponse<S = LinRegState> {
   elapsed_ms: number;
   environment: Environment;
 }
+
+/** Canonical logistic-regression state (logreg-numpy, logreg-pytorch, logreg-sklearn watch expressions). */
+export interface LogRegState {
+  dataset?: number | null;
+  /** Standardized training and test rows (null when too large to trace, e.g. 30 features). */
+  X_train?: number[][] | null;
+  y_train?: number[] | null;
+  X_test?: number[][] | null;
+  y_test?: number[] | null;
+  /** Scaler statistics of the training rows (NumPy, PyTorch). */
+  mu?: number[] | null;
+  sd?: number[] | null;
+  w?: number[] | null;
+  b?: number | null;
+  /** Training probabilities σ(z) of the latest forward pass. */
+  p?: number[] | null;
+  /** Objective: mean cross-entropy + (λ/2)‖w‖². */
+  loss?: number | null;
+  /** NumPy: full gradient (with λw). PyTorch: .grad, the cross-entropy term only. */
+  dw?: number[] | null;
+  db?: number | null;
+  epoch?: number | null;
+  lr?: number | null;
+  l2?: number | null;
+  threshold?: number | null;
+  p_test?: number[] | null;
+  tp?: number | null;
+  fp?: number | null;
+  fn?: number | null;
+  tn?: number | null;
+  accuracy?: number | null;
+  /** scikit-learn only. */
+  n_iter?: number | null;
+  C?: number | null;
+  auc?: number | null;
+  grad_w?: number[] | null;
+  grad_b?: number | null;
+  n_train?: number | null;
+  all_features?: number | null;
+}
+
+/** Canonical MLP state (mlp-numpy and mlp-pytorch watch expressions). W1 is d × H in both. */
+export interface MlpState {
+  X?: number[][] | null;
+  y?: number[] | null;
+  W1?: number[][] | null;
+  b1?: number[] | null;
+  W2?: number[] | null;
+  b2?: number | null;
+  p?: number[] | null;
+  loss?: number | null;
+  dW1?: number[][] | null;
+  db1?: number[] | null;
+  dW2?: number[] | null;
+  db2?: number | null;
+  epoch?: number | null;
+  lr?: number | null;
+  activation?: number | null;
+  accuracy?: number | null;
+  /** NumPy only: per-unit summaries of the hidden layer, recorded by the tracer. */
+  unit_mean?: number[] | null;
+  unit_active?: number[] | null;
+}

@@ -41,8 +41,8 @@ export default function KMeansLesson() {
       prerequisites="vectors, Euclidean distance, the mean · about 35 minutes"
       next={
         <>
-          <Link href="/learn/machine-learning/linear-regression" className="text-fg-2 hover:text-fg">
-            ← Linear regression
+          <Link href="/learn/machine-learning/logistic-regression" className="text-fg-2 hover:text-fg">
+            ← Logistic regression
           </Link>
           <span className="text-fg-3">Next: principal component analysis (planned)</span>
         </>
